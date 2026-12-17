@@ -1,0 +1,32 @@
+name: Observed pavement decision-value simulation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/pavement-voi.yml'
+      - 'aeris/pavement_voi.py'
+      - 'aeris/ontario_temporal.py'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'numpy>=1.26,<3' 'scikit-learn>=1.5,<2' 'xlrd>=2,<3'
+      - run: python -m aeris.pavement_voi --out runs/pavement-voi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: observed-pavement-decision-evaluation
+          path: |
+            runs/pavement-voi/input/*-schema.json
+            runs/pavement-voi/input/history-source.json
+            runs/pavement-voi/input/inventory.json
+            runs/pavement-voi/evaluation/
+          if-no-files-found: warn
