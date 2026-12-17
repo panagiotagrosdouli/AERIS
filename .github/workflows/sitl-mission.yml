@@ -1,0 +1,41 @@
+name: Isolated Gazebo autonomous mission
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sitl-mission.yml'
+      - 'aeris/sitl_mission.py'
+permissions:
+  contents: read
+jobs:
+  mission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and record official simulator image
+        run: |
+          mkdir -p runs/sitl-mission
+          docker pull px4io/px4-sitl-gazebo:latest
+          docker image inspect px4io/px4-sitl-gazebo:latest --format '{{json .RepoDigests}}' > runs/sitl-mission/image-digests.json
+          docker image inspect px4io/px4-sitl-gazebo:latest --format '{{.Id}}' > runs/sitl-mission/image-id.txt
+      - name: Build isolated SDK client
+        run: |
+          printf 'FROM python:3.11-slim\nRUN pip install --no-cache-dir mavsdk==3.10.2\n' | docker build -t aeris-sitl-mission -
+      - name: Run simulator-only mission
+        run: |
+          docker run -di --name aeris-mission-px4 --network none -e HEADLESS=1 -e PX4_SIM_MODEL=gz_x500 "$(cat runs/sitl-mission/image-id.txt)"
+          docker run --rm --user "$(id -u):$(id -g)" --network container:aeris-mission-px4 --cap-drop ALL --security-opt no-new-privileges -e AERIS_SITL_ONLY=1 -v "$PWD/aeris:/app/aeris:ro" -v "$PWD/runs/sitl-mission:/out" -w /app aeris-sitl-mission python -m aeris.sitl_mission
+      - name: Stop simulator and preserve logs
+        if: always()
+        run: |
+          mkdir -p runs/sitl-mission
+          docker logs aeris-mission-px4 > runs/sitl-mission/simulator.log 2>&1 || true
+          docker rm -f aeris-mission-px4 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-gazebo-mission
+          path: runs/sitl-mission/
+          if-no-files-found: warn

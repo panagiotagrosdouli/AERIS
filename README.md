@@ -112,3 +112,9 @@ The official Figshare inventory identified file 38030910, RDD2022_released_throu
 ## v1.0 release candidate and web publication
 
 See the [technical evaluation](docs/technical-report.md) for verified metrics, direct run links, limitations and data attribution. For public hosting, enable GitHub Pages in repository Settings > Pages > Source > GitHub Actions, then run **Publish archived AERIS dashboard** from Actions. This manual workflow rebuilds the read-only dashboard from the six fixed verified artifacts and browser-tests it before deployment. No local API, field database, credentials, actual device telemetry, or raw personal records are published. Hosting is not enabled by committing the workflow alone. Actions artifacts may expire; rerun the experiments and update the run IDs if required.
+
+## Isolated autonomous mission acceptance test
+
+The new Gazebo mission workflow starts the same official x500 SITL image and a pinned MAVSDK client in its loopback-only namespace. A fixed small 5 m square at 5 m relative height is used solely in the default simulator world. It waits for health, verifies each waypoint via received local-position telemetry, and requires landing and disarm confirmation. Outputs are raw telemetry, waypoint errors and logs. No real hardware, external network or user-supplied route is accepted. A failed stage is recorded, never counted as a successful mission. The workflow is not a real-world flight controller.
+
+RDD2022 remains blocked: even the official partial-range endpoint returned HTTP 403. Use the original local country archives with the documented flags if you can obtain them through the authors' authorized download channels.
