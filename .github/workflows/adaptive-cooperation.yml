@@ -1,0 +1,33 @@
+name: Adaptive redundancy-aware cooperation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/adaptive-cooperation.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: thessaloniki-sumo-scenario
+          path: inputs/calibration
+          run-id: 50012052843
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: frozen-policy-sumo-evaluation
+          path: inputs/validation
+          run-id: 50022646450
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: python3 -m aeris.resource_cooperation --calibration inputs/calibration --validation inputs/validation --out runs/adaptive --adaptive
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adaptive-redundancy-results
+          path: runs/adaptive/

@@ -182,3 +182,7 @@ The new experiment tests 288 runs on six archived SUMO realizations. It uses two
 ## Historical and observed-label decision evidence audit
 
 The archived dashboard verifies the historical source checksums and exact equality of matched 2022/2023 labels against the earlier observed baseline, recomputes regression errors, checks the complete 500-run observation-policy grid and recomputes decision loss and oracle regret from counts. It reports paired fold means and leave-one-fold-out sensitivity against entropy, without treating repeated seeds or overlapping training folds as independent observations. This is descriptive retrospective evidence, not inference of field savings.
+
+## Adaptive redundancy-aware cooperation
+
+Following the negative decision-loss result for strict reservations, a new policy evaluates the expected marginal value of additional same-epoch observations over all earlier reserved sensor/packet outcomes, including packet non-delivery. It uses no realized same-epoch observation or delivery outcomes in its choices. Fixed competing-target cutoffs and additive viewpoint values are approximations, not exact joint optimization. Compare the adaptive policy with the four original policies under identical resource assumptions using three fresh sensor seeds (7000–7002), six previously examined SUMO realizations and four budget/link configurations: 360 evaluations. No guarantee of improvement or field validation. Original benchmark defaults remain unchanged; use --adaptive for the new protocol. Energy and radio models remain hypothetical.
