@@ -89,8 +89,26 @@ jobs:
           path: inputs/unet
           run-id: 50021856851
           github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: observed-ontario-pavement-evaluation
+          path: inputs/pavement
+          run-id: 50026647312
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: predictive-decision-results
+          path: inputs/decision
+          run-id: 50025281977
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: capacity-decision-results
+          path: inputs/capacity
+          run-id: 50026049703
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - run: pip install -r requirements-replay.txt
-      - run: python -m aeris.replay --traffic inputs/traffic --forecast inputs/forecast --flight inputs/flight --connectivity inputs/connectivity --active inputs/active --maintenance inputs/maintenance --colmap inputs/colmap --px4 inputs/px4 --dynamic inputs/dynamic --validation inputs/validation --rf inputs/rf --unet inputs/unet --out site/index.html
+      - run: python -m aeris.replay --traffic inputs/traffic --forecast inputs/forecast --flight inputs/flight --connectivity inputs/connectivity --active inputs/active --maintenance inputs/maintenance --colmap inputs/colmap --px4 inputs/px4 --dynamic inputs/dynamic --validation inputs/validation --rf inputs/rf --unet inputs/unet --pavement inputs/pavement --decision inputs/decision --capacity inputs/capacity --out site/index.html
       - name: Test public console
         run: |
           pip install playwright
