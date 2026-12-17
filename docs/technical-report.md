@@ -15,6 +15,8 @@ AERIS is independent research software in intelligent transportation and active 
 | Portable ONNX inference | Same fitted maintenance workload model, x86-64 CPU | 276-byte graph; max absolute parity error 3.12e-5; median 0.005298 ms over 500 calls, excluding feature extraction. | [50014522565](https://github.com/panagiotagrosdouli/AERIS/actions/runs/50014522565) |
 | PX4/Gazebo | Isolated x500 SITL receive-only telemetry smoke test | 350 messages: 149 local positions, 125 attitude, 73 global positions, 3 heartbeat. Not flight. | [50015675540](https://github.com/panagiotagrosdouli/AERIS/actions/runs/50015675540) |
 | COLMAP sparse SfM | 32 real South Building photographs | 32/32 registered, 16,537 points, 70,557 observations, mean reprojection error 0.452703 px. | [50015917077](https://github.com/panagiotagrosdouli/AERIS/actions/runs/50015917077) |
+| Dynamic active perception | 30 SUMO snapshots, 10 seeds per policy, distance-dependent sensing | Brier: active 0.05211, nearest 0.06652, fixed 0.06381. Coverage: active 19.28%, nearest 76.81%, fixed 52.17%. Active trades coverage for estimation error. | [50019264297](https://github.com/panagiotagrosdouli/AERIS/actions/runs/50019264297) |
+| V2I packet queue abstraction | 15 runs, three hypothetical bitrates | Delivery 77.14%, 87.16%, 87.16% at 64, 256, 1000 kbps. Mean delivered latency 64, 18.00, 4.61 ms. Not a real radio protocol. | [50019264297](https://github.com/panagiotagrosdouli/AERIS/actions/runs/50019264297) |
 | Integrated console | Archived experiment artifacts; Chromium playback test | Successful build and browser check. | [50015916670](https://github.com/panagiotagrosdouli/AERIS/actions/runs/50015916670) |
 
 ## Interpretation and limitations
