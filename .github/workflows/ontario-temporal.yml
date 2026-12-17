@@ -1,0 +1,31 @@
+name: Ontario earlier-year temporal and highway holdout
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ontario-temporal.yml'
+      - 'aeris/ontario_temporal.py'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'numpy>=1.26,<3' 'scikit-learn>=1.5,<2' 'xlrd>=2,<3'
+      - run: python -m aeris.ontario_temporal --out runs/temporal
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ontario-temporal-evaluation
+          path: |
+            runs/temporal/input/*-schema.json
+            runs/temporal/input/history-source.json
+            runs/temporal/input/inventory.json
+            runs/temporal/evaluation/
+          if-no-files-found: warn
