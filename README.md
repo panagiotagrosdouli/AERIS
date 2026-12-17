@@ -58,3 +58,9 @@ See [experiment instructions](docs/experiments.md). The multi-UAV benchmark uses
 Fetch a small OSM XML extract with provenance: `python -m aeris.osm_extract 40.625 22.935 40.635 22.95 --out data/thessaloniki.osm`. Install SUMO and its tools, then run `python -m aeris.sumo_scenario --osm data/thessaloniki.osm --out runs/traffic-scenario --period 3` (set SUMO_HOME). The departure period is explicitly hypothetical; use the traffic runner with externally measured demand for calibrated experiments. No scenario result is a field measurement.
 
 For actual sparse 3D reconstruction, install a compatible COLMAP version (CLI SiftExtraction/SiftMatching options, e.g. COLMAP 3.9) and run `python -m aeris.reconstruction --images data/authorized-photos --out runs/reconstruction --cpu`. Requires overlapping real photos, produces sparse PLY point clouds and logs only after successful reconstruction. No georegistration, metric scale, dense surface, or full digital twin is claimed.
+
+## Public-data research workflow
+
+The [research workflow](.github/workflows/research.yml) runs two independent jobs: one-hour-ahead forecasting on the official UCI Metro Interstate Traffic Volume data (actual Minnesota I-94 observed hourly counts, DOI 10.24432/C5X60B), and actual SUMO execution on an OSM extract of Thessaloniki with explicitly hypothetical demand. Use Actions > Public data research experiments > Run workflow to reproduce. Download artifacts for manifests, predictions, metrics and simulator trajectories. No results are claimed if a job fails. The forecast does not predict Thessaloniki traffic; site-specific validation is required.
+
+Local forecasting: `pip install -r requirements-research.txt`, then `python -m aeris.forecast --out runs/uci-traffic`. Uses chronological 80/20 holdout, fixed ridge regression, observed lags, persistence and previous-day baselines. No random train/test split or future weather features. Ambiguous duplicate hours are dropped.

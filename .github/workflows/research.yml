@@ -1,0 +1,66 @@
+name: Public data research experiments
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/research.yml'
+      - 'aeris/forecast.py'
+      - 'aeris/traffic.py'
+      - 'aeris/sumo_scenario.py'
+      - 'aeris/osm_extract.py'
+permissions:
+  contents: read
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements-research.txt
+      - run: python -m aeris.forecast --out runs/uci-traffic
+      - name: Summarize actual evaluation
+        run: |
+          echo '### UCI observed traffic evaluation' >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          cat runs/uci-traffic/evaluation/metrics.json >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: uci-traffic-evaluation
+          path: |
+            runs/uci-traffic/input/source.json
+            runs/uci-traffic/evaluation/
+          if-no-files-found: warn
+  sumo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SUMO
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y sumo sumo-tools
+          sumo --version
+      - name: Download real road geometry
+        run: python3 -m aeris.osm_extract 40.629 22.938 40.634 22.946 --out runs/input/thessaloniki.osm
+      - name: Run actual traffic scenario
+        env:
+          SUMO_HOME: /usr/share/sumo
+        run: python3 -m aeris.sumo_scenario --osm runs/input/thessaloniki.osm --out runs/thessaloniki-sumo --period 8 --end 900 --seed 42
+      - name: Require actual completed trips
+        run: |
+          python3 -c 'import json; d=json.load(open("runs/thessaloniki-sumo/run/metrics.json")); assert d["completed_trips"] > 0, d'
+          cat runs/thessaloniki-sumo/run/metrics.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: thessaloniki-sumo-scenario
+          path: |
+            runs/input/
+            runs/thessaloniki-sumo/
+          if-no-files-found: warn
