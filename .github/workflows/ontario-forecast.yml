@@ -1,0 +1,29 @@
+name: Observed Ontario pavement forecasting
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ontario-forecast.yml'
+      - 'aeris/ontario_forecast.py'
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'numpy>=1.26,<3' 'scikit-learn>=1.5,<2'
+      - run: python -m aeris.ontario_forecast --out runs/ontario
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: observed-ontario-pavement-evaluation
+          path: |
+            runs/ontario/input/inventory.json
+            runs/ontario/evaluation/
+          if-no-files-found: warn
