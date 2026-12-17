@@ -1,0 +1,45 @@
+name: Capacity-aware decision simulation and observed pavement inventory
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/capacity-voi.yml'
+      - 'aeris/capacity_voi.py'
+      - 'aeris/ontario_inventory.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  decision:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: thessaloniki-sumo-scenario
+          path: inputs/calibration
+          run-id: 50012052843
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: frozen-policy-sumo-evaluation
+          path: inputs/validation
+          run-id: 50022646450
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: python3 -m aeris.capacity_voi --calibration inputs/calibration --validation inputs/validation --out runs/capacity
+      - uses: actions/upload-artifact@v4
+        with:
+          name: capacity-decision-results
+          path: runs/capacity/
+  pavement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m aeris.ontario_inventory --out runs/ontario
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ontario-pavement-inventory
+          path: runs/ontario/inventory.json
