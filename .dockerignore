@@ -1,0 +1,9 @@
+.git
+.venv
+*.db
+*.db-*
+*.mp4
+*.pt
+*.jsonl
+.env
+__pycache__

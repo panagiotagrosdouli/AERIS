@@ -38,3 +38,13 @@ pytest -q
 - The SQLite database and recordings are excluded from Git. Do not publish identifying footage or telemetry without permission.
 
 See [architecture and validation roadmap](docs/architecture.md).
+
+## Additional integration interfaces
+
+- GET /roads.geojson exports observed road state and actual OSM geometry for use in GIS. This is a 2D geospatial twin, not a 3D reconstruction.
+- POST /maintenance creates a human-reviewed maintenance task for a registered road; GET /maintenance lists it, PATCH /maintenance/{id} records permitted status transitions. Use Swagger UI. This is a local task register, not an external maintenance dispatch service.
+- MQTT: install requirements-integrations.txt; set AERIS_MQTT_HOST, AERIS_MQTT_USERNAME and AERIS_MQTT_PASSWORD in your environment; optionally AERIS_MQTT_CA points to a trusted CA file. Run python -m aeris.mqtt_bridge. The bridge subscribes to aeris/observations on port 8883 (TLS) and forwards actual observation JSON matching POST /observations to the local API. Requires a configured broker and publisher. Rejected messages are logged; no durable retry queue yet.
+- MAVLink: python -m aeris.mavlink_capture --connection udpin:127.0.0.1:14550 --output telemetry.jsonl --seconds 60. Requires an actual telemetry source (or explicitly labeled SITL), captures received GLOBAL_POSITION_INT and HEARTBEAT only, sends no vehicle commands. Connection is read-only at the application layer, not a secure telemetry transport. Use an authorized local link. Files may contain sensitive positions; protect them.
+- Docker: docker compose up --build; the API binds to localhost only, stores SQLite on a named volume. Import OSM inside the running container with docker compose exec aeris python -m aeris.osm SOUTH WEST NORTH EAST. Not production-hardened.
+
+These integrations require external inputs and have not yet been field-tested. No live V2X transmission, autonomous drone control, or 3D reconstruction is implemented.

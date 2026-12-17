@@ -86,3 +86,10 @@ def plan(p:Plan):
         if score<=0: continue
         ranked.append({"road_id":r["id"],"lat":lat,"lon":lon,"distance_m":d,"information_gain_bits":gain,"score":score})
     return {"targets":sorted(ranked,key=lambda r:(-r["score"],r["road_id"]))[:p.limit],"warning":"Inspection targets only; not safe flight routes."}
+
+from .operations import router as operations_router
+app.include_router(operations_router)
+
+@app.get("/roads.geojson")
+def geojson():
+    return {"type":"FeatureCollection","features":[{"type":"Feature","id":r["id"],"geometry":{"type":"LineString","coordinates":[[r["lon1"],r["lat1"]],[r["lon2"],r["lat2"]]]},"properties":{k:v for k,v in r.items() if k not in ("lat1","lon1","lat2","lon2")}} for r in road_states()]}
