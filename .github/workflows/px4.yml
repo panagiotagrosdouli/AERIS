@@ -17,14 +17,15 @@ jobs:
       - name: Fetch official PX4 Gazebo container and record digest
         run: |
           mkdir -p runs/px4
-          docker pull px4io/px4-sitl-gazebo:v1.17.0
-          docker image inspect px4io/px4-sitl-gazebo:v1.17.0 --format '{{json .RepoDigests}}' > runs/px4/image-digests.json
+          docker pull px4io/px4-sitl-gazebo:latest
+          docker image inspect px4io/px4-sitl-gazebo:latest --format '{{json .RepoDigests}}' > runs/px4/image-digests.json
+          docker image inspect px4io/px4-sitl-gazebo:latest --format '{{.Id}}' > runs/px4/image-id.txt
       - name: Build receive-only telemetry probe
         run: |
           printf 'FROM python:3.11-slim\nRUN pip install --no-cache-dir pymavlink\n' | docker build -t aeris-sitl-probe -
       - name: Run isolated simulator and probe
         run: |
-          docker run -di --name aeris-px4 --network none -e HEADLESS=1 -e PX4_SIM_MODEL=gz_x500 px4io/px4-sitl-gazebo:v1.17.0
+          docker run -di --name aeris-px4 --network none -e HEADLESS=1 -e PX4_SIM_MODEL=gz_x500 "$(cat runs/px4/image-id.txt)"
           docker run --rm --network container:aeris-px4 --cap-drop ALL --security-opt no-new-privileges -v "$PWD/aeris:/app/aeris:ro" -v "$PWD/runs/px4:/out" -w /app aeris-sitl-probe python -m aeris.px4_probe --out /out/probe --seconds 120
       - name: Archive simulator logs and stop
         if: always()

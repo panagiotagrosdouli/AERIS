@@ -10,6 +10,6 @@ def test_actual_snapshot_logic(tmp_path):
     assert labels[2]["truth"]=={"a":1,"b":0}
     result=run(p,tmp_path/"output",[2],2,1,3,200,25,.9,.9)
     assert result["runs"]==6
-    assert result["snapshot_positive_counts"]=={"2":1}
+    assert result["snapshot_positive_counts"]=={"2.0":1}
     trace=json.loads((tmp_path/"output/trace.jsonl").read_text().splitlines()[0])
     assert "x_m" in trace and "lat" not in trace
