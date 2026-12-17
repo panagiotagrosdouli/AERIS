@@ -35,6 +35,12 @@ with sync_playwright() as p:
         page.locator("#overlay-time").fill(page.locator("#overlay-time").get_attribute("max"))
         assert page.locator("#overlay-label").inner_text()!=old
         page.locator("#show-uav").uncheck()
+    if json.loads(data).get("synchronized"):
+        assert page.locator("#sync-controls").is_visible()
+        page.locator("#next-epoch").click()
+        assert "2 planner UAVs" in page.locator("#sync-label").inner_text()
+        page.locator("#sync-policy").select_option("nearest")
+        assert "2 planner UAVs" in page.locator("#sync-label").inner_text()
     assert not errors,errors
     page.screenshot(path=str(path.with_suffix(".png")),full_page=True)
     browser.close()

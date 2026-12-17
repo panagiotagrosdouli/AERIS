@@ -140,3 +140,9 @@ Adds a novelty term weighted by distance-dependent sensing quality and inverse v
 ## Unified geospatial replay
 
 Install requirements-replay.txt before building a report with flight artifacts. The replay now transforms the original PyBullet east/north coordinates back to longitude/latitude using the flight manifest's exact local approximation, then projects them into the SUMO network CRS and applies its netOffset. Identical source OSM checksums are required. The dashboard overlays recorded UAV trajectory, road geometry, archived simulated vehicles and hypothetical RSUs on one canvas with independent UAV/traffic time controls. These are independently executed simulations, not synchronized co-simulation; altitude remains relative to flat simulated ground. No actual drone position or installed RSU is implied. Unknown SUMO projections fail explicitly.
+
+## U-Net crack segmentation and synchronized decision replay
+
+The U-Net workflow uses the same original non-commercial CrackForest dataset and 35 previously examined development evaluation images as the Random Forest benchmark. It splits the original 82 training images into 65 fit / 17 validation; chooses epoch and probability threshold only on validation, and evaluates on original-size masks (classes 3/4 ignored). Eight CPU epochs, 240×160 inputs, weighted BCE and Dice loss, small U-Net from scratch. No raw photos, masks or learned weights are redistributed. This is exploratory comparison, not a fresh independent test or a pothole detector.
+
+The dashboard now also accepts --dynamic path/to/dynamic-perception-packet-results. It validates the exact archived FCD hash and epoch completeness and overlays the actual recorded planner positions at their matching SUMO sample times, for seed 0 and three policies. No interpolated motion or physical coupling is asserted. The separate physics trajectory still has its own clock. The browser test exercises epoch navigation and policy selection.
