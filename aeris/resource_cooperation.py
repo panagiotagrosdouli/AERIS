@@ -12,6 +12,7 @@ from .core import update,information_gain
 from .dynamic_perception import view_quality
 
 POLICIES=("cooperative_voi","independent_voi","cooperative_entropy","prior_only")
+ADAPTIVE_POLICIES=("adaptive_voi",)+POLICIES
 EPOCH_S=20
 HOVER_J=2000.
 MOVE_J_PER_M=8.
@@ -25,8 +26,26 @@ def link_probability(position,rsus):
     d=min(math.dist(position,x) for x in rsus)
     return .98*math.exp(-d/150.)
 
+def expected_repeat_gain(p,q,transition,horizon,cutoff,previous):
+    """Expected marginal VoI before any reserved packet outcome is known.
+
+    previous holds (sensor quality, delivery probability) pairs only.
+    Fixed competing-target cutoff: an additive approximation for joint actions.
+    """
+    if len(previous)>7:raise ValueError("Too many pending measurements")
+    if any(not .5<=quality<=1 or not 0<=delivery<=1 for quality,delivery in previous):raise ValueError("Invalid pending observation")
+    branches=[(1.,p)]
+    for quality,delivery in previous:
+        new=[]
+        for weight,belief in branches:
+            prob=belief*quality+(1-belief)*(1-quality)
+            for w,z in ((1-delivery,belief),(delivery*prob,update(belief,True,quality,quality)),(delivery*(1-prob),update(belief,False,quality,quality))):
+                if w>0:new.append((weight*w,z))
+        branches=new
+    return sum(w*marginal(z,q,transition,horizon,cutoff,MISS,ALARM) for w,z in branches)
+
 def simulate(points,states,transition,seed,policy,energy_j,packet_cap,uavs=2,capacity=10):
-    if policy not in POLICIES or not points or not isinstance(packet_cap,int) or packet_cap<1 or uavs<1 or not 1<=capacity<=len(points):raise ValueError("Invalid design")
+    if policy not in ADAPTIVE_POLICIES or not points or not isinstance(packet_cap,int) or packet_cap<1 or uavs<1 or not 1<=capacity<=len(points):raise ValueError("Invalid design")
     ids=sorted(points);times=sorted(states);epochs=len(times)-1
     if epochs<2 or any(b-a!=EPOCH_S for a,b in zip(times,times[1:])) or any(set(s["truth"])!=set(ids) for s in states.values()) or energy_j<epochs*HOVER_J:raise ValueError("Invalid epochs or energy")
     center=tuple(statistics.mean(p[i] for p in points.values()) for i in range(2))
@@ -41,7 +60,7 @@ def simulate(points,states,transition,seed,policy,energy_j,packet_cap,uavs=2,cap
             for k,positive,q in pending:
                 beliefs[k]=update(beliefs[k],positive,q,q);seen.add(k)
             beliefs={k:forecast(p,transition,1) for k,p in beliefs.items()}
-        pending=[];reserved=set()
+        pending=[];reserved=set();planned={}
         predicted={k:forecast(p,transition,1) for k,p in beliefs.items()}
         # Current transmissions cannot affect the current decision: one-epoch delay.
         actions=top_k(predicted,capacity,MISS,ALARM)
@@ -66,9 +85,10 @@ def simulate(points,states,transition,seed,policy,energy_j,packet_cap,uavs=2,cap
                 vals=[]
                 for k in ids:
                     d=math.dist(x,points[k])
-                    if d>=RADIUS or (policy!="independent_voi" and k in reserved):continue
+                    if d>=RADIUS or (policy in ("cooperative_voi","cooperative_entropy") and k in reserved):continue
                     q=view_quality(d,RADIUS)
                     gain=information_gain(beliefs[k],q,q) if policy=="cooperative_entropy" else marginal(beliefs[k],q,transition,2,limits[k],MISS,ALARM)
+                    if policy=="adaptive_voi":gain=expected_repeat_gain(beliefs[k],q,transition,2,limits[k],planned.get(k,[]))
                     vals.append((gain,k,q))
                 best=sorted(vals,key=lambda v:(-v[0],v[1]))[:n]
                 # Roundoff cannot justify movement with zero information value.
@@ -81,6 +101,7 @@ def simulate(points,states,transition,seed,policy,energy_j,packet_cap,uavs=2,cap
             received=[]
             for _,k,q in chosen:
                 overlap+=int(k in reserved);reserved.add(k);attempted+=1
+                planned.setdefault(k,[]).append((q,link))
                 positive=random.Random(f"{seed}:{t}:{u}:{k}:sensor").random()<(q if states[t]["truth"][k] else 1-q)
                 if random.Random(f"{seed}:{t}:{u}:{k}:link").random()<link:
                     pending.append((k,positive,q));delivered+=1;received.append(k)
@@ -90,7 +111,9 @@ def simulate(points,states,transition,seed,policy,energy_j,packet_cap,uavs=2,cap
     if any(s>energy_j+1e-6 for s in spent):raise ValueError("Energy cap violated")
     return {"loss":statistics.mean(loss),"oracle_regret":statistics.mean(regret),"brier":statistics.mean(briers),"coverage":len(seen)/len(ids),"energy_j":sum(spent),"travel_m":sum(travel),"attempted":attempted,"delivered":delivered,"duplicate_attempts":overlap},trace
 
-def run(calibration,validation,out):
+def run(calibration,validation,out,adaptive=False):
+    policies=ADAPTIVE_POLICIES if adaptive else POLICIES
+    seeds=range(7000,7003) if adaptive else range(6000,6003)
     _,train,train_sha=snapshots(calibration,TIMES,25);transition=fit_transition(train)
     out=Path(out);out.mkdir(parents=True,exist_ok=False)
     roots=sorted(p for p in Path(validation).rglob("scenario-*") if p.is_dir() and (p/"run"/"trajectories.xml").is_file())
@@ -102,8 +125,8 @@ def run(calibration,validation,out):
         sources.append(checksum)
         for energy in (64000.,70000.):
             for cap in (2,6):
-                for seed in range(6000,6003):
-                    for policy in POLICIES:
+                for seed in seeds:
+                    for policy in policies:
                         m,_=simulate(points,states,transition,seed,policy,energy,cap)
                         rows.append(dict(scenario=i,energy_budget_j=energy,packet_cap=cap,seed=seed,policy=policy,**m))
     with (out/"metrics.csv").open("w",newline="") as f:
@@ -113,10 +136,15 @@ def run(calibration,validation,out):
     for energy in (64000.,70000.):
         for cap in (2,6):
             g=[r for r in rows if r["energy_budget_j"]==energy and r["packet_cap"]==cap]
-            summary[f"{int(energy)}:{cap}"]={p:{m:statistics.mean(r[m] for r in g if r["policy"]==p) for m in metrics} for p in POLICIES}
+            summary[f"{int(energy)}:{cap}"]={p:{m:statistics.mean(r[m] for r in g if r["policy"]==p) for m in metrics} for p in policies}
     result={"origin":"simulation","runs":len(rows),"scenario_count":6,"calibration_fcd_sha256":train_sha,"evaluation_fcd_sha256":sources,"transition_p01_p11":transition,"assumptions":{"epoch_s":EPOCH_S,"hover_j_per_epoch":HOVER_J,"move_j_per_m":MOVE_J_PER_M,"sense_tx_j":OBS_TX_J,"link_probability":"0.98*exp(-distance_to_nearest_hypothetical_RSU_m/150)","delay_epochs":1,"capacity":10,"miss_cost":MISS,"alarm_cost":ALARM,"uavs":2,"energy_budgets_j":[64000,70000],"packets_per_epoch":[2,6]},"summary":summary,"limitations":"Previously examined SUMO demand scenarios; stopped vehicle proxy not road damage. Abstract energy budget with mandatory hover reserve, no return-to-base, landing, battery dynamics or obstacle model. Hypothetical RSU at each traffic-light junction, independent packet losses, one-epoch delivery, no real radio protocol. Centralized sequential reservation of same-epoch tasks only; independent baseline uses same prior and link model but no reservations. Additive marginal VoI score, no optimal joint planning or actual interventions. Prior-only uses no UAV energy."}
+    if adaptive:
+        result["assumptions"]["sensor_seeds"]=list(seeds)
+        result["assumptions"]["adaptive_rule"]="Expected single-target marginal VoI over all reserved packet outcomes, including non-delivery; fixed competing-target cutoff, no same-epoch measurement outcome access."
+        result["limitations"]+=" Adaptive repeat estimates integrate conditionally independent observation and delivery outcomes; no hard prohibition on repeats. Previous scenarios used for development; no independent validation."
     (out/"summary.json").write_text(json.dumps(result,indent=2,allow_nan=False));print(json.dumps(result,indent=2));return result
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("--calibration",required=True,type=Path);p.add_argument("--validation",required=True,type=Path);p.add_argument("--out",required=True,type=Path)
-    a=p.parse_args();run(a.calibration,a.validation,a.out)
+    p.add_argument("--adaptive",action="store_true")
+    a=p.parse_args();run(a.calibration,a.validation,a.out,a.adaptive)
