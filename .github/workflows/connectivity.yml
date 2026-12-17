@@ -1,0 +1,27 @@
+name: V2X geometric scenario
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/connectivity.yml'
+      - 'aeris/v2x_scenario.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  scenario:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: thessaloniki-sumo-scenario
+          path: inputs
+          run-id: 50012052843
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: python3 -m aeris.v2x_scenario --traffic inputs --out runs/connectivity --ranges 50 100 200
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v2x-geometric-scenario
+          path: runs/connectivity/

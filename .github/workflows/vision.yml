@@ -1,0 +1,33 @@
+name: Real road-damage vision experiment
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/vision.yml'
+      - 'aeris/rdd_public.py'
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install 'ultralytics>=8.3,<9'
+      - run: python -m aeris.rdd_public --out runs/rdd-public --train-n 192 --val-n 96 --epochs 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rdd2022-evaluation
+          path: |
+            runs/rdd-public/manifest.json
+            runs/rdd-public/metrics.json
+            runs/rdd-public/training/results.csv
+            runs/rdd-public/training/args.yaml
+            runs/rdd-public/yolo/dataset.json
+          if-no-files-found: warn

@@ -44,7 +44,7 @@ jobs:
         with:
           name: osm-uav-physics
           path: inputs/flight
-          run-id: ${{ github.event.workflow_run.id || 50012568594 }}
+          run-id: ${{ github.event.workflow_run.id || 50013245919 }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Build offline HTML
         shell: bash
