@@ -1,0 +1,78 @@
+name: Publish archived AERIS dashboard
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: aeris-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: thessaloniki-sumo-scenario
+          path: inputs/traffic
+          run-id: 50012052843
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: uci-traffic-evaluation
+          path: inputs/forecast
+          run-id: 50012052843
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: osm-uav-physics
+          path: inputs/flight
+          run-id: 50013245919
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: v2x-geometric-scenario
+          path: inputs/connectivity
+          run-id: 50013819956
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: sumo-active-perception
+          path: inputs/active
+          run-id: 50014948004
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: observed-maintenance-onnx
+          path: inputs/maintenance
+          run-id: 50014522565
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: python -m aeris.replay --traffic inputs/traffic --forecast inputs/forecast --flight inputs/flight --connectivity inputs/connectivity --active inputs/active --maintenance inputs/maintenance --out site/index.html
+      - name: Test public console
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          python tests/browser_replay.py site/index.html
+          rm site/index.png
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - id: deployment
+        uses: actions/deploy-pages@v4
