@@ -17,7 +17,10 @@ AERIS is independent research software in intelligent transportation and active 
 | COLMAP sparse SfM | 32 real South Building photographs | 32/32 registered, 16,537 points, 70,557 observations, mean reprojection error 0.452703 px. | [50015917077](https://github.com/panagiotagrosdouli/AERIS/actions/runs/50015917077) |
 | Dynamic active perception | 30 SUMO snapshots, 10 seeds per policy, distance-dependent sensing | Brier: active 0.05211, nearest 0.06652, fixed 0.06381. Coverage: active 19.28%, nearest 76.81%, fixed 52.17%. Active trades coverage for estimation error. | [50019264297](https://github.com/panagiotagrosdouli/AERIS/actions/runs/50019264297) |
 | V2I packet queue abstraction | 15 runs, three hypothetical bitrates | Delivery 77.14%, 87.16%, 87.16% at 64, 256, 1000 kbps. Mean delivered latency 64, 18.00, 4.61 ms. Not a real radio protocol. | [50019264297](https://github.com/panagiotagrosdouli/AERIS/actions/runs/50019264297) |
-| Integrated console | Archived experiment artifacts; Chromium playback test | Successful build and browser check. | [50015916670](https://github.com/panagiotagrosdouli/AERIS/actions/runs/50015916670) |
+| Coverage-aware policy | 100 runs; early/late temporal windows, selected weight 1.0 | Evaluation coverage 45.80% vs active 16.81%, nearest 76.81%; Brier 0.05943 vs 0.05610 and 0.07663 respectively. Misses 50% coverage target. | [50020442020](https://github.com/panagiotagrosdouli/AERIS/actions/runs/50020442020) |
+| CrackForest Random Forest | 82 training / 35 evaluation real images | Macro F1 0.25334, micro crack IoU 0.12380; dark threshold 0.19884 and 0.11255. | [50020573764](https://github.com/panagiotagrosdouli/AERIS/actions/runs/50020573764) |
+| CrackForest U-Net | 65 train / 17 validation / 35 previously examined evaluation images | Macro F1 0.54805; micro F1 0.55727; crack IoU 0.38626; precision 0.44594; recall 0.74268. | [50021856851](https://github.com/panagiotagrosdouli/AERIS/actions/runs/50021856851) |
+| Integrated console | Archived experiment artifacts; Chromium playback test | Successful unified geospatial and exact-epoch replay browser check. | [50021857525](https://github.com/panagiotagrosdouli/AERIS/actions/runs/50021857525) |
 
 ## Interpretation and limitations
 
@@ -27,6 +30,7 @@ AERIS is independent research software in intelligent transportation and active 
 - V2X is a distance-only reachability proxy; radio propagation, latency, throughput and delivery are untested.
 - PX4 telemetry is SITL only, with no autonomous flight verified here. PyBullet is a different, simplified physics model.
 - YOLO/RDD2022 remains blocked by upstream HTTP 403 responses. COLMAP succeeded on a building benchmark; reprojection error measures image-space consistency, not absolute scale or road-surface accuracy. Real devices, georegistered 3D city reconstruction, production security, and field validation remain open.
+- CrackForest is non-commercial research only; both models reuse the same development evaluation images, with different training sizes. No independent final test, pothole detection or field georegistration. See source https://github.com/cuilimeng/CrackForest-dataset.
 - No claims of independent scientific novelty; see related work in architecture.md.
 
 ## Data attribution and reproduction

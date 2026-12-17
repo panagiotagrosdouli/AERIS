@@ -1,0 +1,37 @@
+name: Frozen policy multi-scenario SUMO evaluation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/scenario-validation.yml'
+      - 'aeris/scenario_validation.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      SUMO_HOME: /usr/share/sumo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: thessaloniki-sumo-scenario
+          path: inputs
+          run-id: 50012052843
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: sudo apt-get update && sudo apt-get install -y sumo sumo-tools
+      - name: Evaluate six fresh demand realizations
+        run: |
+          osm=$(find inputs -type f -name thessaloniki.osm -print -quit)
+          test -n "$osm"
+          python3 -m aeris.scenario_validation --osm "$osm" --out runs/validation
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frozen-policy-sumo-evaluation
+          path: runs/validation/
+          if-no-files-found: warn
