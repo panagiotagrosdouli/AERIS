@@ -2,6 +2,12 @@
 import os,ssl,json,logging,urllib.request,urllib.error
 from .api import Observation
 
+def api_headers():
+    headers={"Content-Type":"application/json"}
+    token=os.environ.get("AERIS_API_TOKEN")
+    if token:headers["Authorization"]="Bearer "+token
+    return headers
+
 def main():
     import paho.mqtt.client as mqtt
     logging.basicConfig(level=logging.INFO)
@@ -23,7 +29,7 @@ def main():
             return
         try:
             obs=Observation.model_validate_json(msg.payload)
-            request=urllib.request.Request("http://127.0.0.1:8000/observations",data=obs.model_dump_json().encode(),headers={"Content-Type":"application/json"})
+            request=urllib.request.Request("http://127.0.0.1:8000/observations",data=obs.model_dump_json().encode(),headers=api_headers())
             with urllib.request.urlopen(request,timeout=10) as response:
                 logging.info("Stored observation: HTTP %s",response.status)
         except urllib.error.HTTPError as e:

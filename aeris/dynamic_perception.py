@@ -9,12 +9,13 @@ from .active_traffic import snapshots
 from .core import update,entropy,information_gain
 
 POLICIES=("active","nearest","fixed")
+SUPPORTED=POLICIES+("coverage_active",)
 
 def view_quality(distance,radius):
     return .5+.45*max(0.,1-distance/radius)
 
-def simulate(points,states,seed,policy,*,radius=100.,max_move=60.,budget=700.,persistence=.85,base_rate=.1,weight=.05,uavs=2):
-    if policy not in POLICIES or not points or not states or not (radius>0 and max_move>0 and budget>0 and 0<=persistence<=1 and 0<base_rate<1 and weight>=0 and uavs>=1):
+def simulate(points,states,seed,policy,*,radius=100.,max_move=60.,budget=700.,persistence=.85,base_rate=.1,weight=.05,uavs=2,coverage_weight=.3):
+    if policy not in SUPPORTED or not points or not states or not (radius>0 and max_move>0 and budget>0 and 0<=persistence<=1 and 0<base_rate<1 and weight>=0 and coverage_weight>=0 and uavs>=1):
         raise ValueError("Invalid scenario")
     ids=sorted(points)
     center=tuple(statistics.mean(p[i] for p in points.values()) for i in range(2))
@@ -35,8 +36,12 @@ def simulate(points,states,seed,policy,*,radius=100.,max_move=60.,budget=700.,pe
                 options.add(tuple(a+fraction*(b-a) for a,b in zip(pos[u],goal)))
             def visible(x):
                 return [(k,view_quality(math.dist(x,points[k]),radius)) for k in ids if math.dist(x,points[k])<radius]
-            if policy=="active":
-                target=min(options,key=lambda x:(-sum(information_gain(belief[k],q,q) for k,q in visible(x))+weight*math.dist(pos[u],x)/max_move,math.dist(pos[u],x),x))
+            if policy in ("active","coverage_active"):
+                def score(x):
+                    gain=sum(information_gain(belief[k],q,q) for k,q in visible(x))
+                    novelty=sum((2*q-1)/(1+seen[k]) for k,q in visible(x)) if policy=="coverage_active" else 0.
+                    return gain+coverage_weight*novelty-weight*math.dist(pos[u],x)/max_move
+                target=min(options,key=lambda x:(-score(x),math.dist(pos[u],x),x))
             else:
                 goal=min(ids,key=lambda k:(seen[k],math.dist(pos[u],points[k]),k)) if policy=="nearest" else min(ids,key=lambda k:(seen[k],k))
                 d=math.dist(pos[u],points[goal]);f=min(1.,remaining/d) if d else 0.

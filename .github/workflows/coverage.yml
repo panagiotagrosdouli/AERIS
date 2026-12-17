@@ -1,0 +1,29 @@
+name: Coverage-aware active perception study
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/coverage.yml'
+      - 'aeris/coverage_study.py'
+      - 'aeris/dynamic_perception.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: thessaloniki-sumo-scenario
+          path: inputs
+          run-id: 50012052843
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: python3 -m aeris.coverage_study --traffic inputs --out runs/coverage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-aware-study
+          path: runs/coverage/
