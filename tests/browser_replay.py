@@ -45,6 +45,10 @@ with sync_playwright() as p:
         if key in extra:assert page.get_by_role("heading",name=title,exact=True).is_visible()
     for key,title in (("temporal","Historical pavement prediction"),("pavement_voi","Observed pavement decision value"),("pavement_voi","Pavement paired sensitivity")):
         if key in extra:assert page.get_by_role("heading",name=title,exact=True).is_visible()
+    for key,title in (("resources","Resource-constrained UAV cooperation"),("adaptive","Adaptive redundancy-aware cooperation")):
+        if key in extra:
+            assert page.get_by_role("heading",name=title,exact=True).is_visible()
+            assert page.get_by_role("heading",name=title+" — paired sensitivity",exact=True).is_visible()
     assert not errors,errors
     page.screenshot(path=str(path.with_suffix(".png")),full_page=True)
     browser.close()
