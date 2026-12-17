@@ -39,7 +39,7 @@ def load_inputs(database, labels):
     if len(set(truth.values()))<2: raise ValueError("Ground truth must contain positive and negative roads")
     return {k:geometry[k] for k in sorted(truth)},truth,sorted(sources)
 
-def simulate(roads,truth,start,seed,policy,uavs,steps,budget,sensitivity,specificity,weight):
+def simulate(roads,truth,start,seed,policy,uavs,steps,budget,sensitivity,specificity,weight,distance=distance_m):
     if policy not in ("active","nearest","fixed"): raise ValueError("Invalid policy")
     if set(roads)!=set(truth) or not roads: raise ValueError("Road/truth mismatch")
     if not (uavs>0 and steps>0 and budget>0 and .5<sensitivity<1 and .5<specificity<1 and weight>=0):
@@ -55,7 +55,7 @@ def simulate(roads,truth,start,seed,policy,uavs,steps,budget,sensitivity,specifi
         for u in range(uavs):
             candidates=[]
             for k in ids:
-                d=distance_m(pos[u],roads[k])
+                d=distance(pos[u],roads[k])
                 if spent[u]+d>budget+1e-8: continue
                 ig=information_gain(p[k],sensitivity,specificity)
                 score=ig-weight*d/budget
@@ -73,7 +73,6 @@ def simulate(roads,truth,start,seed,policy,uavs,steps,budget,sensitivity,specifi
             spent[u]+=d
             pos[u]=roads[k]
             trace.append(dict(step=step,uav=u,road_id=k,lat=pos[u][0],lon=pos[u][1],travel_m=d,positive=int(positive),prior=before,posterior=p[k],expected_gain_bits=ig))
-    tp=sum(p[k]>=.5 and truth[k] for k in ids)
     # Unvisited roads are unknown and counted as abstentions, not predictions.
     observed=[k for k in ids if visits[k]]
     tp=sum(p[k]>=.5 and truth[k] for k in observed)

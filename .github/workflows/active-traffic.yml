@@ -1,0 +1,28 @@
+name: SUMO active perception benchmark
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/active-traffic.yml'
+      - 'aeris/active_traffic.py'
+      - 'aeris/benchmark.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: thessaloniki-sumo-scenario
+          path: inputs
+          run-id: 50012052843
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: python3 -m aeris.active_traffic --traffic inputs --out runs/active-traffic
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sumo-active-perception
+          path: runs/active-traffic/
