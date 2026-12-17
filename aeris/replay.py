@@ -2,6 +2,7 @@
 import argparse,csv,json,math,re,xml.etree.ElementTree as ET
 from pathlib import Path
 from .benchmark import sha
+from .geospatial import aligned_flight
 
 def load_json(p): return json.loads(p.read_text(encoding="utf-8"))
 
@@ -19,7 +20,9 @@ def traffic(root):
     manifest=load_json(folder/"manifest.json")
     if manifest["status"]!="completed" or metrics["origin"]!="simulation": raise ValueError("Incomplete SUMO run")
     lanes=[]
-    for edge in ET.parse(net).getroot().findall("edge"):
+    network=ET.parse(net).getroot()
+    location=network.find("location")
+    for edge in network.findall("edge"):
         if edge.get("function")=="internal": continue
         for lane in edge.findall("lane"):
             points=[list(map(float,p.split(",")[:2])) for p in lane.get("shape","").split()]
@@ -31,7 +34,7 @@ def traffic(root):
             node.clear()
     if not lanes or not frames or not any(frame[1] for frame in frames): raise ValueError("No recorded road or trajectory data")
     if len(frames)>5000: raise ValueError("Replay too large; provide shorter run")
-    return dict(metrics=metrics,manifest=manifest,lanes=lanes,frames=frames,sha256=sha(fcd))
+    return dict(metrics=metrics,manifest=manifest,lanes=lanes,frames=frames,sha256=sha(fcd),location=dict(location.attrib) if location is not None else None)
 
 def forecast(root):
     path=unique(Path(root),"predictions.csv")
@@ -104,6 +107,7 @@ def build(traffic_root,forecast_root,out,flight_root=None,connectivity_root=None
     data=dict(traffic=traffic(traffic_root),forecast=forecast(forecast_root),flight=flight(flight_root) if flight_root else None)
     if data["flight"] and data["flight"]["manifest"]["osm_sha256"]!=data["traffic"]["manifest"]["osm_sha256"]:
         raise ValueError("Flight and traffic use different OSM extracts")
+    data["aligned_flight"]=aligned_flight(data["traffic"],data["flight"]) if data["flight"] else None
     data["additional"]=additional(data["traffic"],connectivity_root,active_root,maintenance_root,colmap_root,px4_root)
     template=(Path(__file__).parent/"replay.html").read_text(encoding="utf-8")
     payload=json.dumps(data,ensure_ascii=True,allow_nan=False).replace("<","\\u003c")

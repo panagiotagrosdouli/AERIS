@@ -28,6 +28,13 @@ with sync_playwright() as p:
     extra=json.loads(data).get("additional",{})
     for key,title in (("colmap","COLMAP sparse reconstruction"),("px4","PX4 / Gazebo telemetry")):
         if key in extra:assert page.get_by_role("heading",name=title,exact=True).is_visible()
+    if json.loads(data).get("aligned_flight"):
+        assert page.locator("#overlay-controls").is_visible()
+        assert int(page.locator("#overlay-time").get_attribute("max"))>0
+        old=page.locator("#overlay-label").inner_text()
+        page.locator("#overlay-time").fill(page.locator("#overlay-time").get_attribute("max"))
+        assert page.locator("#overlay-label").inner_text()!=old
+        page.locator("#show-uav").uncheck()
     assert not errors,errors
     page.screenshot(path=str(path.with_suffix(".png")),full_page=True)
     browser.close()

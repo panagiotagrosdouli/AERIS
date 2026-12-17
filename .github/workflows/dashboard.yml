@@ -76,6 +76,7 @@ jobs:
           path: inputs/px4
           run-id: 50015675540
           github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: pip install -r requirements-replay.txt
       - name: Build offline HTML
         shell: bash
         run: |

@@ -65,6 +65,7 @@ jobs:
           path: inputs/px4
           run-id: 50015675540
           github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: pip install -r requirements-replay.txt
       - run: python -m aeris.replay --traffic inputs/traffic --forecast inputs/forecast --flight inputs/flight --connectivity inputs/connectivity --active inputs/active --maintenance inputs/maintenance --colmap inputs/colmap --px4 inputs/px4 --out site/index.html
       - name: Test public console
         run: |
