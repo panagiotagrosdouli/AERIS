@@ -52,3 +52,9 @@ These integrations require external inputs and have not yet been field-tested. N
 ## Reproducible simulations and real dataset training
 
 See [experiment instructions](docs/experiments.md). The multi-UAV benchmark uses real imported geometry plus externally supplied verified road labels; only the sensor observations are simulated. It compares three policies under matching per-UAV budgets. The SUMO wrapper executes actual traffic simulation with explicit demand and saves trajectories and provenance. The RDD2022 pipeline converts genuine VOC annotations and trains an actual detector with user-provided weights. Nothing is presented as field evidence. No external dataset, simulator execution, or training run is claimed until it has actually completed.
+
+### Additional real-input tools
+
+Fetch a small OSM XML extract with provenance: `python -m aeris.osm_extract 40.625 22.935 40.635 22.95 --out data/thessaloniki.osm`. Install SUMO and its tools, then run `python -m aeris.sumo_scenario --osm data/thessaloniki.osm --out runs/traffic-scenario --period 3` (set SUMO_HOME). The departure period is explicitly hypothetical; use the traffic runner with externally measured demand for calibrated experiments. No scenario result is a field measurement.
+
+For actual sparse 3D reconstruction, install a compatible COLMAP version (CLI SiftExtraction/SiftMatching options, e.g. COLMAP 3.9) and run `python -m aeris.reconstruction --images data/authorized-photos --out runs/reconstruction --cpu`. Requires overlapping real photos, produces sparse PLY point clouds and logs only after successful reconstruction. No georegistration, metric scale, dense surface, or full digital twin is claimed.
