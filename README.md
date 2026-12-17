@@ -82,3 +82,9 @@ The vision workflow downloads the original RDD2022 Czech and China Drone archive
 
 ## V2X geometry scenario
 The connectivity workflow evaluates hypothetical roadside units at SUMO traffic-light junctions over actual archived SUMO positions at 50/100/200 m ranges. Outputs are geometric coverage fractions and time series, not delivered packets or actual radio performance. No standard-compliant V2X gateway or real installations are claimed. Reproduce: python -m aeris.v2x_scenario --traffic path/to/sumo-artifact --out runs/connectivity.
+
+## Observed maintenance demand and portable inference
+
+The maintenance workflow queries NYC Open Data's 311 service requests (https://data.cityofnewyork.us/d/erm2-nwe9), aggregating by day only records whose descriptor contains POTHOLE, 2022–2025. It predicts next-day report counts with lagged counts and calendar features, holding out all of 2025 chronologically. It compares Ridge with prior-day and prior-week baselines. Reports are not unique road defects, physical deterioration or repair outcomes; this is a workload forecast, not a pavement lifetime model. A separate pavement deterioration model would need longitudinal condition and maintenance measurements such as FHWA LTPP (https://infopave.fhwa.dot.gov/).
+
+The fitted linear model is exported to a real ONNX graph, numerically checked on every held-out sample using ONNX Runtime CPU and timed on the runner. The artifact includes the portable model, source query/checksum, predictions, and measured metrics. It is not a hardware-specific edge deployment. Local: install requirements-edge.txt, then python -m aeris.maintenance_forecast --out runs/maintenance.
