@@ -3,6 +3,7 @@ import argparse,csv,json,math,re,xml.etree.ElementTree as ET
 from pathlib import Path
 from .benchmark import sha
 from .geospatial import aligned_flight
+from .synchronized import synchronized
 
 def load_json(p): return json.loads(p.read_text(encoding="utf-8"))
 
@@ -103,12 +104,13 @@ def additional(traffic_data,connectivity_root=None,active_root=None,maintenance_
     if px4_root is not None:data["px4"]=telemetry_summary(px4_root)
     return data
 
-def build(traffic_root,forecast_root,out,flight_root=None,connectivity_root=None,active_root=None,maintenance_root=None,colmap_root=None,px4_root=None):
+def build(traffic_root,forecast_root,out,flight_root=None,connectivity_root=None,active_root=None,maintenance_root=None,colmap_root=None,px4_root=None,dynamic_root=None):
     data=dict(traffic=traffic(traffic_root),forecast=forecast(forecast_root),flight=flight(flight_root) if flight_root else None)
     if data["flight"] and data["flight"]["manifest"]["osm_sha256"]!=data["traffic"]["manifest"]["osm_sha256"]:
         raise ValueError("Flight and traffic use different OSM extracts")
     data["aligned_flight"]=aligned_flight(data["traffic"],data["flight"]) if data["flight"] else None
     data["additional"]=additional(data["traffic"],connectivity_root,active_root,maintenance_root,colmap_root,px4_root)
+    data["synchronized"]=synchronized(data["traffic"],dynamic_root) if dynamic_root else None
     template=(Path(__file__).parent/"replay.html").read_text(encoding="utf-8")
     payload=json.dumps(data,ensure_ascii=True,allow_nan=False).replace("<","\\u003c")
     out=Path(out)
@@ -120,7 +122,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for k in ("traffic","forecast","out"):p.add_argument("--"+k,required=True,type=Path)
     p.add_argument("--flight",type=Path)
-    for k in ("connectivity","active","maintenance","colmap","px4"):p.add_argument("--"+k,type=Path)
+    for k in ("connectivity","active","maintenance","colmap","px4","dynamic"):p.add_argument("--"+k,type=Path)
     a=p.parse_args()
-    print(build(a.traffic,a.forecast,a.out,a.flight,a.connectivity,a.active,a.maintenance,a.colmap,a.px4))
+    print(build(a.traffic,a.forecast,a.out,a.flight,a.connectivity,a.active,a.maintenance,a.colmap,a.px4,a.dynamic))
 if __name__=="__main__":main()

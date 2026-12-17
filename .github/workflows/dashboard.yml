@@ -76,6 +76,12 @@ jobs:
           path: inputs/px4
           run-id: 50015675540
           github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: dynamic-perception-packet-results
+          path: inputs/dynamic
+          run-id: 50019264297
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - run: pip install -r requirements-replay.txt
       - name: Build offline HTML
         shell: bash
@@ -84,7 +90,7 @@ jobs:
           if [ "${{ steps.flight.outcome }}" = "success" ]; then
             if python -c 'from aeris.replay import flight; flight("inputs/flight")'; then args+=(--flight inputs/flight); fi
           fi
-          python -m aeris.replay --traffic inputs/traffic --forecast inputs/forecast "${args[@]}" --connectivity inputs/connectivity --active inputs/active --maintenance inputs/maintenance --colmap inputs/colmap --px4 inputs/px4 --out runs/dashboard.html
+          python -m aeris.replay --traffic inputs/traffic --forecast inputs/forecast "${args[@]}" --connectivity inputs/connectivity --active inputs/active --maintenance inputs/maintenance --colmap inputs/colmap --px4 inputs/px4 --dynamic inputs/dynamic --out runs/dashboard.html
       - name: Validate playback in Chromium
         run: |
           pip install playwright
