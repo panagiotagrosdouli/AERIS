@@ -7,7 +7,9 @@ from pydantic import BaseModel,Field
 from .store import db
 from .core import update,entropy,information_gain,distance_m
 
+from .access import TokenGate
 app=FastAPI(title="AERIS",version="0.1.0")
+app.add_middleware(TokenGate)
 class Observation(BaseModel):
     id:str=Field(min_length=1,max_length=128)
     road_id:str=Field(min_length=1,max_length=128)

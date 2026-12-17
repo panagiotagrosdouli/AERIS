@@ -120,3 +120,11 @@ The new Gazebo mission workflow starts the same official x500 SITL image and a p
 RDD2022 remains blocked: even the official partial-range endpoint returned HTTP 403. Use the original local country archives with the documented flags if you can obtain them through the authors' authorized download channels.
 
 The COLMAP South Building benchmark completed with 32/32 registered images, 16,537 sparse points and 0.452703 px mean reprojection error. The dashboard can now display validated COLMAP and receive-only PX4 SITL summaries from their archived artifacts (`--colmap` and `--px4`). These are summary metrics, not raw telemetry, photos or a georeferenced road reconstruction.
+
+## Dynamic sensing and V2I queue model
+
+The dynamic experiment uses 30 sequential archived SUMO snapshots (300–880 s, every 20 s), distance-dependent sensor quality, posterior persistence/decay, multi-target observations and a shared finite travel budget. The stop-at-junction proxy remains a simulated condition, not a physical defect or safety incident. No occlusion, calibrated vision model or flight dynamics are asserted. Compare active, nearest and fixed under identical assumptions and report all outcomes. The packet experiment generates one modeled packet per vehicle sample, queues it at the nearest hypothetical roadside unit, applies a distance-dependent loss probability and deadline, and records actual simulated delivery and delay for three bitrates and five seeds. It is not a standards-based MAC/PHY simulation or radio validation. Both consume the same archived SUMO input and record its hash. See Actions for actual outcomes.
+
+## Optional local API access control
+
+Set AERIS_API_TOKEN to a strong random secret before starting the API to require Authorization: Bearer <token> for all endpoints except /health. Do not commit the token, send it over untrusted HTTP or expose the local API publicly. The local browser dashboard and MQTT bridge do not yet attach this header: use authenticated API clients with this mode enabled. Default remains localhost development without token. This is a shared-token gate, not multi-user authorization, TLS, a reverse proxy or production security. Public static Pages remains independent.

@@ -1,0 +1,32 @@
+name: Dynamic perception and packet experiments
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/dynamic-research.yml'
+      - 'aeris/dynamic_perception.py'
+      - 'aeris/packet_network.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: thessaloniki-sumo-scenario
+          path: inputs
+          run-id: 50012052843
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: python3 -m aeris.dynamic_perception --traffic inputs --out runs/dynamic
+      - run: python3 -m aeris.packet_network --traffic inputs --out runs/packets
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dynamic-perception-packet-results
+          path: runs/
+          if-no-files-found: warn
