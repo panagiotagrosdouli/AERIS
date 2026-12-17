@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/vision.yml'
       - 'aeris/rdd_public.py'
+      - 'aeris/http_zip.py'
 permissions:
   contents: read
 jobs:

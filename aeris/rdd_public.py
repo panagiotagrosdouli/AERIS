@@ -3,6 +3,7 @@ import argparse,hashlib,json,random,shutil,urllib.request,urllib.error,zipfile,x
 from pathlib import Path,PurePosixPath
 from .rdd import voc,prepare,CLASSES
 from .benchmark import sha
+from .http_zip import RangeFile
 
 BASE="https://bigdatacup.s3.ap-northeast-1.amazonaws.com/2022/CRDDC2022/RDD2022/Country_Specific_Data_CRDDC2022/"
 SOURCES={"Czech":"RDD2022_Czech.zip","China_Drone":"RDD2022_China_Drone.zip"}
@@ -28,6 +29,9 @@ def figshare_files():
     if not raw.get("files"): raise ValueError("No files listed by Figshare")
     return raw["files"]
 
+def file_url(f):
+    return f.get("downloadUrl") or f.get("download_url") or f"https://figshare.com/ndownloader/files/{int(f['id'])}"
+
 def archive_for(country,root,local,cache):
     if local is not None:
         return Path(local),None,{"origin":"user-provided original archive","sha256":sha(local)}
@@ -43,28 +47,28 @@ def archive_for(country,root,local,cache):
     exact=[f for f in files if f["name"].lower() in (SOURCES[country].lower(),country.lower()+".zip")]
     if len(exact)==1:
         f=exact[0]
-        return dest,None,{"url":f["downloadUrl"],"sha256":fetch(f["downloadUrl"],dest),"primary_error":error,"figshare_id":f["id"]}
-    whole=[f for f in files if f["name"].lower()=="rdd2022.zip"]
+        return dest,None,{"url":file_url(f),"sha256":fetch(file_url(f),dest),"primary_error":error,"figshare_id":f["id"]}
+    whole=[f for f in files if f["name"].lower() in ("rdd2022.zip","rdd2022_released_through_crddc2022.zip")]
     if len(whole)!=1:raise RuntimeError("Figshare has no uniquely identifiable official RDD2022 ZIP; provide original country archives explicitly")
-    f=whole[0];all_zip=root/"RDD2022.zip"
-    if "full_hash" not in cache:
-        if int(f.get("size",0))>8_000_000_000:raise ValueError("Full archive exceeds 8 GB safety bound; provide country archives")
-        cache["full_hash"]=fetch(f["downloadUrl"],all_zip,8_000_000_000)
-    info={"url":f["downloadUrl"],"sha256":cache["full_hash"],"primary_error":error,"figshare_id":f["id"],"archive_scope":"full"}
-    with zipfile.ZipFile(all_zip) as z:
+    f=whole[0]
+    if "remote" not in cache:
+        cache["remote"]=RangeFile(file_url(f),int(f["size"]))
+    reader=cache["remote"]
+    info={"url":file_url(f),"archive_name":f["name"],"archive_size_bytes":f["size"],"published_archive_md5":f.get("computed_md5"),"primary_error":error,"figshare_id":f["id"],"archive_scope":"partial HTTP Range; full-archive checksum not independently verified"}
+    with zipfile.ZipFile(reader) as z:
         nested=[name for name in z.namelist() if PurePosixPath(name).name.lower() in (SOURCES[country].lower(),country.lower()+".zip")]
         if len(nested)>1:raise ValueError("Multiple matching nested archives")
         if nested:
             if z.getinfo(nested[0]).file_size>900_000_000:raise ValueError("Nested archive too large")
             with z.open(nested[0]) as member,dest.open("xb") as target:shutil.copyfileobj(member,target)
             return dest,None,{**info,"nested_path":nested[0],"nested_sha256":sha(dest)}
-    return all_zip,country,info
+    return reader,country,info
 
 def select(archive,root,n,seed,country=None):
     root.mkdir(parents=True,exist_ok=False)
     images=root/"images";xmls=root/"annotations"/"xmls"
     images.mkdir();xmls.mkdir(parents=True)
-    stats={"unsupported_class":0,"missing_image":0,"invalid_annotation":0,"eligible":0}
+    stats={"unsupported_class":0,"missing_image":0,"invalid_annotation":0,"eligible":0,"inspected_annotations":0}
     chosen=[]
     with zipfile.ZipFile(archive) as z:
         names=sorted(name for name in z.namelist() if country is None or any(part.lower() in (country.lower(),('rdd2022_'+country).lower()) for part in PurePosixPath(name).parts))
@@ -74,7 +78,13 @@ def select(archive,root,n,seed,country=None):
             if p.suffix.lower() in (".jpg",".jpeg",".png") and "train" in [x.lower() for x in p.parts]:
                 bystem.setdefault(p.stem,[]).append(name)
         candidates=[]
-        for name in names:
+        annotations=[name for name in names if PurePosixPath(name).suffix.lower()==".xml" and "train" in [x.lower() for x in PurePosixPath(name).parts]]
+        if isinstance(archive,RangeFile):
+            random.Random(seed).shuffle(annotations)
+            stats["selection_scope"]="randomized scan stopped after enough valid examples"
+        else:stats["selection_scope"]="all annotations scanned"
+        for name in annotations:
+            stats["inspected_annotations"]+=1
             p=PurePosixPath(name)
             if p.suffix.lower()!=".xml" or "train" not in [x.lower() for x in p.parts]: continue
             if len(bystem.get(p.stem,[]))!=1:
@@ -91,6 +101,7 @@ def select(archive,root,n,seed,country=None):
             except (ValueError,TypeError,AttributeError,ET.ParseError):
                 stats["invalid_annotation"]+=1;continue
             candidates.append((name,bystem[p.stem][0],sorted(classes)))
+            if isinstance(archive,RangeFile) and len(candidates)>=n:break
         stats["eligible"]=len(candidates)
         if len(candidates)<n: raise ValueError(f"Only {len(candidates)} valid annotated images, need {n}")
         rng=random.Random(seed)
@@ -125,7 +136,9 @@ def main():
         for country,split,n,local in (("Czech","train",a.train_n,a.czech_archive),("China_Drone","val",a.val_n,a.china_drone_archive)):
             archive,scope,source=archive_for(country,root,local,cache)
             manifest[split]={"archive":source,**select(archive,root/split,n,42,scope)}
+            if "remote" in cache:manifest["partial_archive_bytes_transferred"]=cache["remote"].transferred
             save()
+        if "remote" in cache:cache["remote"].close()
         data=prepare(root/"train",root/"val",root/"yolo")
         weights=root/"yolov8n.pt";manifest["weights"]={"url":WEIGHTS,"sha256":fetch(WEIGHTS,weights,50_000_000)};save()
         from ultralytics import YOLO
