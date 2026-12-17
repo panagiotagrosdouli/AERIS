@@ -177,3 +177,38 @@ def pavement_voi_evidence(root,temporal):
                 d=[statistics.mean(rows[i,q,b,s,"decision_voi"]["loss_per_section"]-rows[i,q,b,s,p]["loss_per_section"] for s in range(5000,5005)) for i in sorted(folds)]
                 comparisons[key][p]={**effects(d),"fold_differences":d}
     return {"metrics":m,"paired_loss":comparisons,"sha256":sha(path),"csv_sha256":sha(csv_path),"comparison_limitation":"Five overlapping training folds; paired descriptive fold means and leave-one-fold-out sensitivity, not independent samples or inferential confidence intervals."}
+
+def resource_evidence(root,traffic_hash,adaptive=False):
+    """Audit the complete fixed-design grid and recompute paired scenario means."""
+    path=unique(root,"summary.json");m=read_json(path)
+    sources=m["evaluation_fcd_sha256"]
+    if m["origin"]!="simulation" or m["calibration_fcd_sha256"]!=traffic_hash or m["scenario_count"]!=6 or len(sources)!=6 or len(set(sources))!=6 or traffic_hash in sources:raise ValueError("Invalid resource sources")
+    policies=("cooperative_voi","independent_voi","cooperative_entropy","prior_only")
+    if adaptive:policies=("adaptive_voi",)+policies
+    seeds=range(7000,7003) if adaptive else range(6000,6003)
+    expected={(i,e,c,s,p) for i in range(6) for e in (64000,70000) for c in (2,6) for s in seeds for p in policies}
+    metrics=("loss","oracle_regret","brier","coverage","energy_j","travel_m","attempted","delivered","duplicate_attempts")
+    csv_path=unique(root,"metrics.csv");rows={}
+    with csv_path.open(newline="") as f:
+        for r in csv.DictReader(f):
+            i,e,c,s,p=int(r["scenario"]),float(r["energy_budget_j"]),int(r["packet_cap"]),int(r["seed"]),r["policy"]
+            key=(i,e,c,s,p)
+            if key not in expected or key in rows:raise ValueError("Invalid resource run")
+            v={k:float(r[k]) for k in metrics}
+            if not all(math.isfinite(x) and x>=0 for x in v.values()) or max(v["brier"],v["coverage"])>1 or v["energy_j"]>2*e+1e-6 or v["delivered"]>v["attempted"] or v["duplicate_attempts"]>v["attempted"] or v["attempted"]>56*c or v["travel_m"]>56*60+1e-6 or v["oracle_regret"]>v["loss"]+1e-9:raise ValueError("Resource constraint violation")
+            if any(not v[k].is_integer() for k in ("attempted","delivered","duplicate_attempts")):raise ValueError("Invalid packet counts")
+            if p.startswith("cooperative") and v["duplicate_attempts"]!=0:raise ValueError("Duplicate reservation")
+            if p=="prior_only" and any(v[k] for k in ("energy_j","travel_m","attempted","delivered","duplicate_attempts","coverage")):raise ValueError("Prior-only used resources")
+            rows[key]=v
+    if set(rows)!=expected or len(rows)!=m["runs"]:raise ValueError("Incomplete resource grid")
+    paired={};candidate="adaptive_voi" if adaptive else "cooperative_voi"
+    for e in (64000,70000):
+        for c in (2,6):
+            key=f"{e}:{c}"
+            if set(m["summary"][key])!=set(policies):raise ValueError("Policy mismatch")
+            for p in policies:
+                for k in metrics:
+                    v=statistics.mean(rows[i,e,c,s,p][k] for i in range(6) for s in seeds)
+                    if not math.isclose(v,m["summary"][key][p][k],abs_tol=1e-8):raise ValueError("Resource summary mismatch")
+            paired[key]={p:{k:effects([statistics.mean(rows[i,e,c,s,candidate][k]-rows[i,e,c,s,p][k] for s in seeds) for i in range(6)]) for k in ("loss","energy_j","travel_m")} for p in policies if p!=candidate}
+    return {"metrics":m,"candidate":candidate,"paired":paired,"sha256":sha(path),"csv_sha256":sha(csv_path),"comparison_limitation":"Six previously studied demand scenarios; paired means across sensor seeds, descriptive sensitivity only. Energy and radio assumptions, not physical measurements."}
