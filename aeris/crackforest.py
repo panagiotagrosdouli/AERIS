@@ -37,17 +37,19 @@ def run(root,out):
     from sklearn.ensemble import RandomForestClassifier
     root,out=Path(root),Path(out);out.mkdir(parents=True,exist_ok=False)
     pairs=[]
-    for image in sorted((root/"image").glob("*.jpg")):
-        if image.stem=="042":continue # known mismatched annotation; predeclared exclusion
-        mask=root/"groundTruth"/(image.stem+".mat")
-        if not mask.is_file():raise ValueError("Missing mask "+image.stem)
-        pairs.append((image,mask))
+    images={p.stem:p for p in (root/"image").glob("*.jpg")}
+    masks={p.stem:p for p in (root/"groundTruth").glob("*.mat")}
+    unannotated=sorted(set(images)-set(masks))
+    if set(masks)-set(images):raise ValueError("Annotated image missing")
+    for ident,mask in sorted(masks.items()):
+        if ident=="042":continue # predeclared image/mask mismatch
+        pairs.append((images[ident],mask))
     if len(pairs)!=117:raise ValueError(f"Expected 117 pairs after exclusion, got {len(pairs)}")
     hashes=[sha(i) for i,m in pairs]
     if len(set(hashes))!=len(hashes):raise ValueError("Exact duplicate source images require group split")
     random.Random(42).shuffle(pairs)
     train,test=pairs[:82],pairs[82:]
-    manifest={"origin":"observed images with human annotations","source":SOURCE,"source_commit_expected":COMMIT,"license":"non-commercial research only; source README","seed":42,"excluded":["042: published image/mask mismatch"],"train":[{"id":i.stem,"image_sha256":sha(i),"mask_sha256":sha(m)} for i,m in train],"test":[{"id":i.stem,"image_sha256":sha(i),"mask_sha256":sha(m)} for i,m in test],"label_rule":"class 2 positive; class 1 negative; classes 3/4 ignored","limitations":"Image-level random split; unknown nearby-scene dependence. Crack segmentation only, no pothole labels. Research-only evaluation; no raw images or weights redistributed."}
+    manifest={"origin":"observed images with human annotations","source":SOURCE,"source_commit_expected":COMMIT,"license":"non-commercial research only; source README","seed":42,"excluded":["042: published image/mask mismatch"],"unannotated_images_excluded":unannotated,"train":[{"id":i.stem,"image_sha256":sha(i),"mask_sha256":sha(m)} for i,m in train],"test":[{"id":i.stem,"image_sha256":sha(i),"mask_sha256":sha(m)} for i,m in test],"label_rule":"class 2 positive; class 1 negative; classes 3/4 ignored","limitations":"Image-level random split; unknown nearby-scene dependence. Crack segmentation only, no pothole labels. Research-only evaluation; no raw images or weights redistributed."}
     (out/"manifest.json").write_text(json.dumps(manifest,indent=2))
     def pair(i,m):
         with Image.open(i) as im:gray=np.asarray(im.convert("L"))
