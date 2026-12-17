@@ -9,8 +9,13 @@ HISTORY={2020:BASE+"9910395b-59bf-41cc-9576-561e94ef0253/download/2020_opendata.
 
 def canonical(s):return re.sub(r"[^a-z0-9]","",str(s).lower())
 
+HISTORICAL_HASHES={2020:"4f77644874f65a111c008c051c10ec595db01bcf5b0a4d5444cacfe52d7a44ae",2021:"36af1b79e92f9f3fc3e479aadd72f6fc1002d00ae67433be7125022439b48327"}
+
+# Explicit spelling variant observed in the original 2021 workbook.
+HEADER_ALIASES={"pavementssectionfrom":"pavementsectionfrom"}
+
 def header_mapping(row):
-    norm=[canonical(x) for x in row]
+    norm=[HEADER_ALIASES.get(canonical(x),canonical(x)) for x in row]
     required=KEY+FIELDS
     if not all(norm.count(canonical(k))==1 for k in required):return None
     return {k:norm.index(canonical(k)) for k in required}
@@ -24,6 +29,7 @@ def history_csv(url,year,folder):
             size+=len(chunk)
             if size>100_000_000:raise ValueError("Historical file too large")
             f.write(chunk)
+    if sha(path)!=HISTORICAL_HASHES[year]:raise ValueError("Historical source changed; review release")
     book=xlrd.open_workbook(str(path));options=[]
     audit=[]
     for sheet in book.sheets():
