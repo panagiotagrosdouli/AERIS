@@ -100,7 +100,7 @@ def additional(traffic_data,connectivity_root=None,active_root=None,maintenance_
     if px4_root is not None:data["px4"]=telemetry_summary(px4_root)
     return data
 
-def build(traffic_root,forecast_root,out,flight_root=None,connectivity_root=None,active_root=None,maintenance_root=None):
+def build(traffic_root,forecast_root,out,flight_root=None,connectivity_root=None,active_root=None,maintenance_root=None,colmap_root=None,px4_root=None):
     data=dict(traffic=traffic(traffic_root),forecast=forecast(forecast_root),flight=flight(flight_root) if flight_root else None)
     if data["flight"] and data["flight"]["manifest"]["osm_sha256"]!=data["traffic"]["manifest"]["osm_sha256"]:
         raise ValueError("Flight and traffic use different OSM extracts")
