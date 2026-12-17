@@ -1,0 +1,33 @@
+name: Real CrackForest segmentation experiment
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/crackforest.yml'
+      - 'aeris/crackforest.py'
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: cuilimeng/CrackForest-dataset
+          ref: ed57c2d96754e6c7d105805cd29aeeb3a799f267
+          path: inputs/crackforest
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'numpy>=1.26,<3' 'scipy>=1.11,<2' 'scikit-learn>=1.5,<2' 'Pillow>=10,<13'
+      - run: python -m aeris.crackforest --dataset inputs/crackforest --out runs/crackforest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crackforest-research-metrics
+          path: runs/crackforest/
+          if-no-files-found: warn
