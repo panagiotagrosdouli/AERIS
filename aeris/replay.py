@@ -1,5 +1,5 @@
 """Build a self-contained research dashboard from actual experiment artifacts."""
-import argparse,csv,json,math,xml.etree.ElementTree as ET
+import argparse,csv,json,math,re,xml.etree.ElementTree as ET
 from pathlib import Path
 from .benchmark import sha
 
@@ -52,7 +52,34 @@ def flight(root):
     if not frames: raise ValueError("No physics samples")
     return dict(manifest=m,metrics=metrics,frames=frames,sha256=sha(path))
 
-def additional(traffic_data,connectivity_root=None,active_root=None,maintenance_root=None):
+def reconstruction_summary(root):
+    path=unique(Path(root),"metrics.json")
+    m=load_json(path)
+    if m["origin"]!="photogrammetry from real photographs":raise ValueError("Invalid COLMAP origin")
+    models=[]
+    for model in m["models"]:
+        values={}
+        for label,key in (("Registered images","registered_images"),("Points","points"),("Observations","observations"),("Mean track length","mean_track_length"),("Mean reprojection error","reprojection_error_px")):
+            matches=re.findall(r"(?m)"+re.escape(label)+r":\s*([0-9]+(?:\.[0-9]+)?)",model["text"])
+            if len(matches)!=1:raise ValueError("Missing or ambiguous COLMAP metric: "+label)
+            values[key]=float(matches[0]) if key.startswith("mean") or key.endswith("_px") else int(matches[0])
+        if not 0<values["registered_images"]<=m["input_images"] or values["points"]<=0:raise ValueError("Invalid reconstruction result")
+        models.append(values)
+    if not models:raise ValueError("No reconstructed models")
+    source=load_json(unique(Path(root),"source.json"))
+    manifest=load_json(unique(Path(root),"manifest.json"))
+    if manifest["status"]!="completed":raise ValueError("Incomplete COLMAP run")
+    return {"metrics":{"input_images":m["input_images"],"models":models},"source":source,"sha256":sha(path)}
+
+def telemetry_summary(root):
+    path=unique(Path(root),"metrics.json")
+    m=load_json(path)
+    if m["origin"]!="sitl" or m["completed"] is not True:raise ValueError("Incomplete SITL telemetry")
+    counts=m["counts"]
+    if not m.get("px4_sources") or counts.get("HEARTBEAT",0)<3 or counts.get("ATTITUDE",0)<20 or counts.get("LOCAL_POSITION_NED",0)<3:raise ValueError("Insufficient simulator telemetry")
+    return {"metrics":{"counts":counts,"total_messages":sum(counts.values()),"wall_duration_s":m["wall_duration_s"],"limitations":m["limitations"]},"sha256":sha(path)}
+
+def additional(traffic_data,connectivity_root=None,active_root=None,maintenance_root=None,colmap_root=None,px4_root=None):
     data={}
     for name,root,filename in (("connectivity",connectivity_root,"metrics.json"),("active",active_root,"summary.json")):
         if root is None:continue
@@ -69,13 +96,15 @@ def additional(traffic_data,connectivity_root=None,active_root=None,maintenance_
         with (path.parent/"predictions.csv").open(newline="") as f: rows=list(csv.DictReader(f))
         if len(rows)!=m["test_days"]:raise ValueError("Maintenance prediction count mismatch")
         data["maintenance"]={"metrics":m,"series":[[r["date"],float(r["observed_requests"]),float(r["ridge"])] for r in rows],"sha256":sha(path)}
+    if colmap_root is not None:data["colmap"]=reconstruction_summary(colmap_root)
+    if px4_root is not None:data["px4"]=telemetry_summary(px4_root)
     return data
 
 def build(traffic_root,forecast_root,out,flight_root=None,connectivity_root=None,active_root=None,maintenance_root=None):
     data=dict(traffic=traffic(traffic_root),forecast=forecast(forecast_root),flight=flight(flight_root) if flight_root else None)
     if data["flight"] and data["flight"]["manifest"]["osm_sha256"]!=data["traffic"]["manifest"]["osm_sha256"]:
         raise ValueError("Flight and traffic use different OSM extracts")
-    data["additional"]=additional(data["traffic"],connectivity_root,active_root,maintenance_root)
+    data["additional"]=additional(data["traffic"],connectivity_root,active_root,maintenance_root,colmap_root,px4_root)
     template=(Path(__file__).parent/"replay.html").read_text(encoding="utf-8")
     payload=json.dumps(data,ensure_ascii=True,allow_nan=False).replace("<","\\u003c")
     out=Path(out)
@@ -87,7 +116,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for k in ("traffic","forecast","out"):p.add_argument("--"+k,required=True,type=Path)
     p.add_argument("--flight",type=Path)
-    for k in ("connectivity","active","maintenance"):p.add_argument("--"+k,type=Path)
+    for k in ("connectivity","active","maintenance","colmap","px4"):p.add_argument("--"+k,type=Path)
     a=p.parse_args()
-    print(build(a.traffic,a.forecast,a.out,a.flight,a.connectivity,a.active,a.maintenance))
+    print(build(a.traffic,a.forecast,a.out,a.flight,a.connectivity,a.active,a.maintenance,a.colmap,a.px4))
 if __name__=="__main__":main()

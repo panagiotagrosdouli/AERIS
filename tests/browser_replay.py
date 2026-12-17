@@ -23,6 +23,11 @@ with sync_playwright() as p:
         assert int(page.locator("#fs").get_attribute("max"))>0
         page.locator("#yaw").fill("60")
         page.locator("#pitch").fill("50")
+    data=page.locator("#data").text_content()
+    import json
+    extra=json.loads(data).get("additional",{})
+    for key,title in (("colmap","COLMAP sparse reconstruction"),("px4","PX4 / Gazebo telemetry")):
+        if key in extra:assert page.get_by_role("heading",name=title,exact=True).is_visible()
     assert not errors,errors
     page.screenshot(path=str(path.with_suffix(".png")),full_page=True)
     browser.close()
