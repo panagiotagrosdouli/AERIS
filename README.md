@@ -154,3 +154,7 @@ The new workflow executes six fresh SUMO demand realizations on the same archive
 ## Evidence audit in archived console
 
 The new dashboard reads the complete multi-scenario CSV and verifies the design grid, scenario IDs, metric ranges, and reported means. It computes paired differences across six scenario means (averaging sensor seeds within each scenario), sign counts and leave-one-scenario-out ranges. These ranges are descriptive sensitivity checks, not confidence intervals. It also checks that Random Forest and U-Net used identical evaluation image and mask hashes and that U-Net train/validation partitions reconstruct the original training set. Only aggregate metrics are published, not research-only photos or model weights. The builder accepts --validation, --rf and --unet, and the archive/Pages workflows use the verified run artifacts.
+
+## Decision-aware predictive perception research
+
+See [research protocol](docs/decision-research.md) for prior work, mathematical formulation and evaluation assumptions. The new experiment fits a binary transition model on the original SUMO archive and compares six sensing policies on six previously studied demand realizations with future-outcome decision loss. Hypothetical costs are dimensionless and the binary condition is a traffic proxy, not road deterioration. FHWA LTPP ARPED is a candidate source for later observed pavement validation; no data import or real maintenance savings claimed.
