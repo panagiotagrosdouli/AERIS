@@ -1,0 +1,38 @@
+name: Empirical Pareto policy selection
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/pareto.yml'
+      - 'aeris/pareto.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: thessaloniki-sumo-scenario
+          path: inputs/calibration
+          run-id: 50012052843
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: adaptive-redundancy-results
+          path: inputs/adaptive
+          run-id: 50032960501
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Audit and compare
+        run: |
+          HASH=$(python -c 'from pathlib import Path; from aeris.benchmark import sha; from aeris.evidence import unique; print(sha(unique(Path("inputs/calibration"),"trajectories.xml")))')
+          python -m aeris.pareto --adaptive inputs/adaptive --traffic-hash "$HASH" --out runs/pareto/summary.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: empirical-pareto-results
+          path: runs/pareto/
+          if-no-files-found: error

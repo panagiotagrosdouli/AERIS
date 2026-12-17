@@ -2,6 +2,7 @@
 import argparse,csv,json,math,re,xml.etree.ElementTree as ET
 from pathlib import Path
 from .benchmark import sha
+from .pareto import analyze as pareto_analysis
 from .geospatial import aligned_flight
 from .synchronized import synchronized
 from .evidence import scenario_evidence,vision_evidence,pavement_evidence,decision_evidence,temporal_evidence,pavement_voi_evidence,resource_evidence
@@ -128,7 +129,9 @@ def build(traffic_root,forecast_root,out,flight_root=None,connectivity_root=None
         if not temporal_root:raise ValueError("VoI audit requires temporal evidence")
         data["additional"]["pavement_voi"]=pavement_voi_evidence(pavement_voi_root,data["additional"]["temporal"])
     if resources_root:data["additional"]["resources"]=resource_evidence(resources_root,data["traffic"]["sha256"])
-    if adaptive_root:data["additional"]["adaptive"]=resource_evidence(adaptive_root,data["traffic"]["sha256"],True)
+    if adaptive_root:
+        data["additional"]["adaptive"]=resource_evidence(adaptive_root,data["traffic"]["sha256"],True)
+        data["additional"]["pareto"]=pareto_analysis(adaptive_root,data["traffic"]["sha256"])
     template=(Path(__file__).parent/"replay.html").read_text(encoding="utf-8")
     payload=json.dumps(data,ensure_ascii=True,allow_nan=False).replace("<","\\u003c")
     out=Path(out)
