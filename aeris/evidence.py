@@ -109,3 +109,71 @@ def decision_evidence(root,traffic_hash,capacity=False):
                 values=[float(r[metric]) for r in group]
                 if not all(math.isfinite(v) and v>=0 for v in values) or not math.isclose(statistics.mean(values),expected,abs_tol=1e-8):raise ValueError("Decision summary mismatch")
     return {"metrics":m,"sha256":sha(path)}
+
+def temporal_evidence(root,reference):
+    from .ontario_forecast import EXPECTED,KEY,errors
+    path=unique(root,"metrics.json");m=read_json(path)
+    hashes={int(k):v for k,v in m["source_csv_sha256"].items()}
+    if m["origin"]!="evaluation on observed annual pavement measurements" or m["training_target_years"]!=[2021,2022] or m["evaluation_target_year"]!=2023 or set(hashes)!={2020,2021,2022,2023} or any(hashes[k]!=v for k,v in EXPECTED.items()):
+        raise ValueError("Invalid temporal source")
+    source=read_json(unique(root,"history-source.json"))
+    from .ontario_temporal import HISTORICAL_HASHES
+    if any(source[str(k)]["original_sha256"]!=v or source[str(k)]["normalized_csv_sha256"]!=hashes[k] for k,v in HISTORICAL_HASHES.items()):raise ValueError("Historical provenance mismatch")
+    pred=unique(root,"predictions.csv")
+    with pred.open(newline="") as f:rows=list(csv.DictReader(f))
+    with unique(reference,"predictions.csv").open(newline="") as f:old=list(csv.DictReader(f))
+    def identity(r):return tuple(r[k] for k in KEY)
+    def labels(data):
+        result={identity(r):(float(r["pci_2022"]),float(r["pci_2023"])) for r in data}
+        if len(result)!=len(data):raise ValueError("Duplicate matched sections")
+        return result
+    if len(rows)!=m["evaluation_sections"] or labels(rows)!=labels(old):raise ValueError("Temporal evaluation labels differ from observed baseline")
+    y=[float(r["pci_2023"]) for r in rows]
+    if set(m["metrics"])!={"persistence","median_change","ridge_delta","random_forest_delta"}:raise ValueError("Unexpected temporal models")
+    for policy,summary in m["metrics"].items():
+        p=[float(r[policy]) for r in rows]
+        if any(not math.isfinite(v) or not 0<=v<=100 for v in p):raise ValueError("Invalid PCI prediction")
+        for key,value in errors(y,p).items():
+            if not math.isclose(value,summary[key],abs_tol=1e-8):raise ValueError("Temporal metric mismatch")
+    return {"metrics":m,"sha256":sha(path),"predictions_sha256":sha(pred)}
+
+PAVEMENT_POLICIES=("decision_voi","entropy","risk","random","prior_only")
+PAVEMENT_METRICS=("loss_per_section","oracle_regret_per_section","brier","inspections","flags","tp","fp","fn")
+
+def pavement_voi_evidence(root,temporal):
+    path=unique(root,"summary.json");m=read_json(path)
+    t=temporal["metrics"]
+    if m["origin"]!="observed PCI labels with simulated inspection" or m["source_csv_sha256"]!=t["source_csv_sha256"] or m["evaluation_sections"]!=t["evaluation_sections"] or m["training_transitions_total"]!=t["training_transitions_total"] or m["training_target_years"]!=[2021,2022] or m["evaluation_target_year"]!=2023:raise ValueError("VoI source mismatch")
+    folds={f["fold"]:f for f in m["folds"]}
+    if set(folds)!=set(range(5)) or sum(f["evaluation_sections"] for f in folds.values())!=m["evaluation_sections"]:raise ValueError("Invalid folds")
+    all_highways=[h for f in folds.values() for h in f["highways"]]
+    if len(set(all_highways))!=len(all_highways) or len(all_highways)!=t["highways"]:raise ValueError("Overlapping highway folds")
+    expected={(i,q,b,s,p) for i in folds for q in (.8,.95) for b in (.05,.1) for s in range(5000,5005) for p in PAVEMENT_POLICIES}
+    rows={};csv_path=unique(root,"metrics.csv")
+    with csv_path.open(newline="") as f:
+        for r in csv.DictReader(f):
+            i,q,b,s,p=int(r["fold"]),float(r["quality"]),float(r["inspection_fraction"]),int(r["seed"]),r["policy"]
+            key=(i,q,b,s,p)
+            if key not in expected or key in rows:raise ValueError("Unexpected/duplicate VoI result")
+            n=folds[i]["evaluation_sections"];positive=folds[i]["positives"];cap=folds[i]["review_capacity"]
+            v={k:float(r[k]) for k in PAVEMENT_METRICS}
+            if not all(math.isfinite(x) and x>=0 for x in v.values()) or v["brier"]>1 or int(r["positive_sections"])!=positive:raise ValueError("Invalid metrics")
+            if any(not v[k].is_integer() for k in ("inspections","flags","tp","fp","fn")) or v["flags"]>cap or v["tp"]+v["fp"]!=v["flags"] or v["tp"]+v["fn"]!=positive or v["fp"]>n-positive or cap!=math.ceil(.1*n) or v["inspections"]!=(0 if p=="prior_only" else math.ceil(b*n)):raise ValueError("Inspection/decision constraints violated")
+            loss=(5*v["fn"]+v["fp"])/n
+            oracle=5*max(0,positive-cap)/n
+            if not math.isclose(v["loss_per_section"],loss,abs_tol=1e-9) or not math.isclose(v["oracle_regret_per_section"],loss-oracle,abs_tol=1e-9):raise ValueError("Decision loss mismatch")
+            rows[key]=v
+    if set(rows)!=expected or len(rows)!=m["runs"]:raise ValueError("Incomplete VoI grid")
+    comparisons={}
+    for q in (.8,.95):
+        for b in (.05,.1):
+            key=f"{q}:{b}"
+            for p in PAVEMENT_POLICIES:
+                for k in PAVEMENT_METRICS:
+                    v=statistics.mean(rows[i,q,b,s,p][k] for i in folds for s in range(5000,5005))
+                    if not math.isclose(v,m["summary"][key][p][k],abs_tol=1e-9):raise ValueError("VoI aggregate mismatch")
+            comparisons[key]={}
+            for p in PAVEMENT_POLICIES[1:]:
+                d=[statistics.mean(rows[i,q,b,s,"decision_voi"]["loss_per_section"]-rows[i,q,b,s,p]["loss_per_section"] for s in range(5000,5005)) for i in sorted(folds)]
+                comparisons[key][p]={**effects(d),"fold_differences":d}
+    return {"metrics":m,"paired_loss":comparisons,"sha256":sha(path),"csv_sha256":sha(csv_path),"comparison_limitation":"Five overlapping training folds; paired descriptive fold means and leave-one-fold-out sensitivity, not independent samples or inferential confidence intervals."}

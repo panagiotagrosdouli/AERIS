@@ -118,6 +118,18 @@ jobs:
           path: inputs/capacity
           run-id: 50026049703
           github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: ontario-temporal-evaluation
+          path: inputs/temporal
+          run-id: 50029161472
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: observed-pavement-decision-evaluation
+          path: inputs/pavement-voi
+          run-id: 50030214202
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - run: pip install -r requirements-replay.txt
       - name: Build offline HTML
         shell: bash
@@ -126,7 +138,7 @@ jobs:
           if [ "${{ steps.flight.outcome }}" = "success" ]; then
             if python -c 'from aeris.replay import flight; flight("inputs/flight")'; then args+=(--flight inputs/flight); fi
           fi
-          python -m aeris.replay --traffic inputs/traffic --forecast inputs/forecast "${args[@]}" --connectivity inputs/connectivity --active inputs/active --maintenance inputs/maintenance --colmap inputs/colmap --px4 inputs/px4 --dynamic inputs/dynamic --validation inputs/validation --rf inputs/rf --unet inputs/unet --pavement inputs/pavement --decision inputs/decision --capacity inputs/capacity --out runs/dashboard.html
+          python -m aeris.replay --traffic inputs/traffic --forecast inputs/forecast "${args[@]}" --connectivity inputs/connectivity --active inputs/active --maintenance inputs/maintenance --colmap inputs/colmap --px4 inputs/px4 --dynamic inputs/dynamic --validation inputs/validation --rf inputs/rf --unet inputs/unet --pavement inputs/pavement --decision inputs/decision --capacity inputs/capacity --temporal inputs/temporal --pavement-voi inputs/pavement-voi --out runs/dashboard.html
       - name: Validate playback in Chromium
         run: |
           pip install playwright
