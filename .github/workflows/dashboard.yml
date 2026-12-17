@@ -64,6 +64,18 @@ jobs:
           path: inputs/maintenance
           run-id: 50014522565
           github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: colmap-public-analysis
+          path: inputs/colmap
+          run-id: 50015917077
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: px4-gazebo-sitl-telemetry
+          path: inputs/px4
+          run-id: 50015675540
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Build offline HTML
         shell: bash
         run: |
@@ -71,7 +83,7 @@ jobs:
           if [ "${{ steps.flight.outcome }}" = "success" ]; then
             if python -c 'from aeris.replay import flight; flight("inputs/flight")'; then args+=(--flight inputs/flight); fi
           fi
-          python -m aeris.replay --traffic inputs/traffic --forecast inputs/forecast "${args[@]}" --connectivity inputs/connectivity --active inputs/active --maintenance inputs/maintenance --out runs/dashboard.html
+          python -m aeris.replay --traffic inputs/traffic --forecast inputs/forecast "${args[@]}" --connectivity inputs/connectivity --active inputs/active --maintenance inputs/maintenance --colmap inputs/colmap --px4 inputs/px4 --out runs/dashboard.html
       - name: Validate playback in Chromium
         run: |
           pip install playwright

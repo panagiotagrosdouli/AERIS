@@ -53,7 +53,19 @@ jobs:
           path: inputs/maintenance
           run-id: 50014522565
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      - run: python -m aeris.replay --traffic inputs/traffic --forecast inputs/forecast --flight inputs/flight --connectivity inputs/connectivity --active inputs/active --maintenance inputs/maintenance --out site/index.html
+      - uses: actions/download-artifact@v4
+        with:
+          name: colmap-public-analysis
+          path: inputs/colmap
+          run-id: 50015917077
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: px4-gazebo-sitl-telemetry
+          path: inputs/px4
+          run-id: 50015675540
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: python -m aeris.replay --traffic inputs/traffic --forecast inputs/forecast --flight inputs/flight --connectivity inputs/connectivity --active inputs/active --maintenance inputs/maintenance --colmap inputs/colmap --px4 inputs/px4 --out site/index.html
       - name: Test public console
         run: |
           pip install playwright

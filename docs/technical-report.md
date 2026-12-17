@@ -14,6 +14,7 @@ AERIS is independent research software in intelligent transportation and active 
 | Maintenance workload | NYC 311 pothole-related requests; 1,068 training days, 365 test days | Ridge MAE 21.22 requests/day; previous day 32.76; previous week 27.93. | [50014522565](https://github.com/panagiotagrosdouli/AERIS/actions/runs/50014522565) |
 | Portable ONNX inference | Same fitted maintenance workload model, x86-64 CPU | 276-byte graph; max absolute parity error 3.12e-5; median 0.005298 ms over 500 calls, excluding feature extraction. | [50014522565](https://github.com/panagiotagrosdouli/AERIS/actions/runs/50014522565) |
 | PX4/Gazebo | Isolated x500 SITL receive-only telemetry smoke test | 350 messages: 149 local positions, 125 attitude, 73 global positions, 3 heartbeat. Not flight. | [50015675540](https://github.com/panagiotagrosdouli/AERIS/actions/runs/50015675540) |
+| COLMAP sparse SfM | 32 real South Building photographs | 32/32 registered, 16,537 points, 70,557 observations, mean reprojection error 0.452703 px. | [50015917077](https://github.com/panagiotagrosdouli/AERIS/actions/runs/50015917077) |
 | Integrated console | Archived experiment artifacts; Chromium playback test | Successful build and browser check. | [50015916670](https://github.com/panagiotagrosdouli/AERIS/actions/runs/50015916670) |
 
 ## Interpretation and limitations
@@ -23,7 +24,7 @@ AERIS is independent research software in intelligent transportation and active 
 - Active perception ties nearest-first in this experiment. Identical priors and homogeneous sensors can make information gain equivalent to first-visit selection. Do not claim superiority without independent, varied conditions. One snapshot had zero positive targets; aggregate F1 is affected by prevalence and the zero-positive convention.
 - V2X is a distance-only reachability proxy; radio propagation, latency, throughput and delivery are untested.
 - PX4 telemetry is SITL only, with no autonomous flight verified here. PyBullet is a different, simplified physics model.
-- YOLO/RDD2022 and COLMAP results are not included until their runs complete successfully. Real devices, georegistered 3D city reconstruction, production security, and field validation remain open.
+- YOLO/RDD2022 remains blocked by upstream HTTP 403 responses. COLMAP succeeded on a building benchmark; reprojection error measures image-space consistency, not absolute scale or road-surface accuracy. Real devices, georegistered 3D city reconstruction, production security, and field validation remain open.
 - No claims of independent scientific novelty; see related work in architecture.md.
 
 ## Data attribution and reproduction
@@ -35,4 +36,4 @@ AERIS is independent research software in intelligent transportation and active 
 - Related European research: iDriving, Horizon Europe grant 101147004, https://cordis.europa.eu/project/id/101147004. Independent implementation, no affiliation.
 
 ## Release criteria
-The release candidate is for reproducible offline research and demonstrations. Before a field-ready release: verify vision and photogrammetry, test actual flight in isolated SITL, evaluate independent ground truth and calibrated sensors, add authenticated production deployment and device access controls, complete licensing/privacy review.
+The release candidate is for reproducible offline research and demonstrations. Before a field-ready release: verify vision and road-specific metric photogrammetry, test actual flight in isolated SITL, evaluate independent ground truth and calibrated sensors, add authenticated production deployment and device access controls, complete licensing/privacy review.
