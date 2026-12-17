@@ -46,6 +46,24 @@ jobs:
           path: inputs/flight
           run-id: ${{ github.event.workflow_run.id || 50013245919 }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: v2x-geometric-scenario
+          path: inputs/connectivity
+          run-id: 50013819956
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: sumo-active-perception
+          path: inputs/active
+          run-id: 50014948004
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: observed-maintenance-onnx
+          path: inputs/maintenance
+          run-id: 50014522565
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Build offline HTML
         shell: bash
         run: |
@@ -53,7 +71,7 @@ jobs:
           if [ "${{ steps.flight.outcome }}" = "success" ]; then
             if python -c 'from aeris.replay import flight; flight("inputs/flight")'; then args+=(--flight inputs/flight); fi
           fi
-          python -m aeris.replay --traffic inputs/traffic --forecast inputs/forecast "${args[@]}" --out runs/dashboard.html
+          python -m aeris.replay --traffic inputs/traffic --forecast inputs/forecast "${args[@]}" --connectivity inputs/connectivity --active inputs/active --maintenance inputs/maintenance --out runs/dashboard.html
       - name: Validate playback in Chromium
         run: |
           pip install playwright

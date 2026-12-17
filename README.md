@@ -102,3 +102,7 @@ The original country download returned HTTP 403 in the first vision run. The dow
 The initial SITL run failed because the v1.17.0 Docker tag was unavailable. The workflow now resolves the official documented latest tag, records the digest and executes that exact local image ID. Successful telemetry still needs verification.
 
 PX4 retry: the documented image could be pulled but the telemetry probe could not write its bind-mounted output. The probe now runs as the runner's UID/GID, retaining the isolated network and receive-only restrictions. A separate official Figshare inventory workflow records the versioned file names and IDs to diagnose the RDD2022 download issue without guessing filenames.
+
+## Expanded archived console and photogrammetry
+
+The archived dashboard now reads completed V2X, Active Perception and NYC maintenance/ONNX result artifacts directly, checks the SUMO trajectory hash before combining traffic-based results, and retains the source metrics. The COLMAP public experiment downloads a real official sample archive (https://colmap.github.io/datasets.html), uses 32 South Building photos for sparse structure-from-motion and archives actual reconstruction analysis. This is a building benchmark, not a Thessaloniki road reconstruction. Original photos and derived point clouds are kept out of public CI artifacts pending dataset redistribution review. The experiment is not considered completed until the workflow succeeds.

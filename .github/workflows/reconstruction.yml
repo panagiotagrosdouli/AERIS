@@ -1,0 +1,33 @@
+name: Public photograph COLMAP reconstruction
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/reconstruction.yml'
+      - 'aeris/colmap_public.py'
+      - 'aeris/reconstruction.py'
+permissions:
+  contents: read
+jobs:
+  reconstruct:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      QT_QPA_PLATFORM: offscreen
+      OMP_NUM_THREADS: 2
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y colmap
+      - run: python3 -m aeris.colmap_public --out runs/colmap-public --images 32
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: colmap-public-analysis
+          path: |
+            runs/colmap-public/source.json
+            runs/colmap-public/metrics.json
+            runs/colmap-public/reconstruction/manifest.json
+            runs/colmap-public/reconstruction/*.txt
+            runs/colmap-public/reconstruction/*.log
+          if-no-files-found: warn

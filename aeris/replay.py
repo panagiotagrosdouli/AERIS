@@ -52,10 +52,30 @@ def flight(root):
     if not frames: raise ValueError("No physics samples")
     return dict(manifest=m,metrics=metrics,frames=frames,sha256=sha(path))
 
-def build(traffic_root,forecast_root,out,flight_root=None):
+def additional(traffic_data,connectivity_root=None,active_root=None,maintenance_root=None):
+    data={}
+    for name,root,filename in (("connectivity",connectivity_root,"metrics.json"),("active",active_root,"summary.json")):
+        if root is None:continue
+        path=unique(Path(root),filename)
+        m=load_json(path)
+        source=m if name=="connectivity" else load_json(path.parent/"manifest.json")
+        if m["origin"]!="simulation" or source["source_fcd_sha256"]!=traffic_data["sha256"]:
+            raise ValueError(f"{name} does not match archived SUMO output")
+        data[name]={"metrics":m,"manifest":source,"sha256":sha(path)}
+    if maintenance_root is not None:
+        path=unique(Path(maintenance_root),"metrics.json")
+        m=load_json(path)
+        if m["origin"]!="evaluation on observed public service request counts":raise ValueError("Invalid maintenance origin")
+        with (path.parent/"predictions.csv").open(newline="") as f: rows=list(csv.DictReader(f))
+        if len(rows)!=m["test_days"]:raise ValueError("Maintenance prediction count mismatch")
+        data["maintenance"]={"metrics":m,"series":[[r["date"],float(r["observed_requests"]),float(r["ridge"])] for r in rows],"sha256":sha(path)}
+    return data
+
+def build(traffic_root,forecast_root,out,flight_root=None,connectivity_root=None,active_root=None,maintenance_root=None):
     data=dict(traffic=traffic(traffic_root),forecast=forecast(forecast_root),flight=flight(flight_root) if flight_root else None)
     if data["flight"] and data["flight"]["manifest"]["osm_sha256"]!=data["traffic"]["manifest"]["osm_sha256"]:
         raise ValueError("Flight and traffic use different OSM extracts")
+    data["additional"]=additional(data["traffic"],connectivity_root,active_root,maintenance_root)
     template=(Path(__file__).parent/"replay.html").read_text(encoding="utf-8")
     payload=json.dumps(data,ensure_ascii=True,allow_nan=False).replace("<","\\u003c")
     out=Path(out)
@@ -67,6 +87,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for k in ("traffic","forecast","out"):p.add_argument("--"+k,required=True,type=Path)
     p.add_argument("--flight",type=Path)
+    for k in ("connectivity","active","maintenance"):p.add_argument("--"+k,type=Path)
     a=p.parse_args()
-    print(build(a.traffic,a.forecast,a.out,a.flight))
+    print(build(a.traffic,a.forecast,a.out,a.flight,a.connectivity,a.active,a.maintenance))
 if __name__=="__main__":main()
