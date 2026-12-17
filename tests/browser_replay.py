@@ -43,6 +43,8 @@ with sync_playwright() as p:
         assert "2 planner UAVs" in page.locator("#sync-label").inner_text()
     for key,title in (("validation","Multi-scenario active perception"),("vision","CrackForest segmentation"),("pavement","Observed pavement condition — Ontario"),("decision","Predictive decision value"),("capacity","Capacity-aware decision value")):
         if key in extra:assert page.get_by_role("heading",name=title,exact=True).is_visible()
+    for key,title in (("temporal","Historical pavement prediction"),("pavement_voi","Observed pavement decision value"),("pavement_voi","Pavement paired sensitivity")):
+        if key in extra:assert page.get_by_role("heading",name=title,exact=True).is_visible()
     assert not errors,errors
     page.screenshot(path=str(path.with_suffix(".png")),full_page=True)
     browser.close()

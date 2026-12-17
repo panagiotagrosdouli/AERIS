@@ -4,7 +4,7 @@ from pathlib import Path
 from .benchmark import sha
 from .geospatial import aligned_flight
 from .synchronized import synchronized
-from .evidence import scenario_evidence,vision_evidence,pavement_evidence,decision_evidence
+from .evidence import scenario_evidence,vision_evidence,pavement_evidence,decision_evidence,temporal_evidence,pavement_voi_evidence
 
 def load_json(p): return json.loads(p.read_text(encoding="utf-8"))
 
@@ -105,7 +105,7 @@ def additional(traffic_data,connectivity_root=None,active_root=None,maintenance_
     if px4_root is not None:data["px4"]=telemetry_summary(px4_root)
     return data
 
-def build(traffic_root,forecast_root,out,flight_root=None,connectivity_root=None,active_root=None,maintenance_root=None,colmap_root=None,px4_root=None,dynamic_root=None,validation_root=None,rf_root=None,unet_root=None,pavement_root=None,decision_root=None,capacity_root=None):
+def build(traffic_root,forecast_root,out,flight_root=None,connectivity_root=None,active_root=None,maintenance_root=None,colmap_root=None,px4_root=None,dynamic_root=None,validation_root=None,rf_root=None,unet_root=None,pavement_root=None,decision_root=None,capacity_root=None,temporal_root=None,pavement_voi_root=None):
     data=dict(traffic=traffic(traffic_root),forecast=forecast(forecast_root),flight=flight(flight_root) if flight_root else None)
     if data["flight"] and data["flight"]["manifest"]["osm_sha256"]!=data["traffic"]["manifest"]["osm_sha256"]:
         raise ValueError("Flight and traffic use different OSM extracts")
@@ -121,6 +121,12 @@ def build(traffic_root,forecast_root,out,flight_root=None,connectivity_root=None
     if pavement_root:data["additional"]["pavement"]=pavement_evidence(pavement_root)
     if decision_root:data["additional"]["decision"]=decision_evidence(decision_root,data["traffic"]["sha256"])
     if capacity_root:data["additional"]["capacity"]=decision_evidence(capacity_root,data["traffic"]["sha256"],True)
+    if temporal_root:
+        if not pavement_root:raise ValueError("Temporal audit requires previous observed baseline")
+        data["additional"]["temporal"]=temporal_evidence(temporal_root,pavement_root)
+    if pavement_voi_root:
+        if not temporal_root:raise ValueError("VoI audit requires temporal evidence")
+        data["additional"]["pavement_voi"]=pavement_voi_evidence(pavement_voi_root,data["additional"]["temporal"])
     template=(Path(__file__).parent/"replay.html").read_text(encoding="utf-8")
     payload=json.dumps(data,ensure_ascii=True,allow_nan=False).replace("<","\\u003c")
     out=Path(out)
@@ -132,7 +138,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for k in ("traffic","forecast","out"):p.add_argument("--"+k,required=True,type=Path)
     p.add_argument("--flight",type=Path)
-    for k in ("connectivity","active","maintenance","colmap","px4","dynamic","validation","rf","unet","pavement","decision","capacity"):p.add_argument("--"+k,type=Path)
+    for k in ("connectivity","active","maintenance","colmap","px4","dynamic","validation","rf","unet","pavement","decision","capacity","temporal","pavement-voi"):p.add_argument("--"+k,type=Path)
     a=p.parse_args()
-    print(build(a.traffic,a.forecast,a.out,a.flight,a.connectivity,a.active,a.maintenance,a.colmap,a.px4,a.dynamic,a.validation,a.rf,a.unet,a.pavement,a.decision,a.capacity))
+    print(build(a.traffic,a.forecast,a.out,a.flight,a.connectivity,a.active,a.maintenance,a.colmap,a.px4,a.dynamic,a.validation,a.rf,a.unet,a.pavement,a.decision,a.capacity,a.temporal,a.pavement_voi))
 if __name__=="__main__":main()
