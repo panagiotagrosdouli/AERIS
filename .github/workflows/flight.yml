@@ -1,0 +1,42 @@
+name: OSM UAV physics experiment
+on:
+  workflow_run:
+    workflows: ["Public data research experiments"]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  physics:
+    if: github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: thessaloniki-sumo-scenario
+          path: inputs
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: pip install -r requirements-flight.txt
+      - name: Run physics on archived real OSM geometry
+        shell: bash
+        run: |
+          osm=$(find inputs -type f -name thessaloniki.osm -print -quit)
+          test -n "$osm"
+          python -m aeris.flight --osm "$osm" --out runs/flight
+          cat runs/flight/metrics.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: osm-uav-physics
+          path: runs/flight/
+          if-no-files-found: warn
