@@ -82,6 +82,24 @@ jobs:
           path: inputs/dynamic
           run-id: 50019264297
           github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: frozen-policy-sumo-evaluation
+          path: inputs/validation
+          run-id: 50022646450
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: crackforest-research-metrics
+          path: inputs/rf
+          run-id: 50020573764
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: crackforest-unet-metrics
+          path: inputs/unet
+          run-id: 50021856851
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - run: pip install -r requirements-replay.txt
       - name: Build offline HTML
         shell: bash
@@ -90,7 +108,7 @@ jobs:
           if [ "${{ steps.flight.outcome }}" = "success" ]; then
             if python -c 'from aeris.replay import flight; flight("inputs/flight")'; then args+=(--flight inputs/flight); fi
           fi
-          python -m aeris.replay --traffic inputs/traffic --forecast inputs/forecast "${args[@]}" --connectivity inputs/connectivity --active inputs/active --maintenance inputs/maintenance --colmap inputs/colmap --px4 inputs/px4 --dynamic inputs/dynamic --out runs/dashboard.html
+          python -m aeris.replay --traffic inputs/traffic --forecast inputs/forecast "${args[@]}" --connectivity inputs/connectivity --active inputs/active --maintenance inputs/maintenance --colmap inputs/colmap --px4 inputs/px4 --dynamic inputs/dynamic --validation inputs/validation --rf inputs/rf --unet inputs/unet --out runs/dashboard.html
       - name: Validate playback in Chromium
         run: |
           pip install playwright
