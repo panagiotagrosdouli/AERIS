@@ -1,0 +1,28 @@
+"""Browser acceptance check for the generated report, not a fixture."""
+import sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+path=Path(sys.argv[1]).resolve()
+with sync_playwright() as p:
+    browser=p.chromium.launch(headless=True)
+    page=browser.new_page(viewport={"width":1440,"height":1200})
+    errors=[]
+    page.on("pageerror",lambda e: errors.append(str(e)))
+    page.goto(path.as_uri())
+    page.locator("#kpis .metric").first.wait_for()
+    assert page.locator("#kpis .metric").count()==5
+    assert page.locator("#metrics tr").count()==3
+    assert int(page.locator("#ts").get_attribute("max"))>0
+    before=page.locator("#tt").inner_text()
+    page.locator("#tr").select_option("20")
+    page.locator("#tp").click()
+    page.wait_for_function("(before) => document.getElementById('tt').textContent !== before",arg=before,timeout=5000)
+    page.locator("#tp").click()
+    if page.locator("#flightwrap").is_visible():
+        assert int(page.locator("#fs").get_attribute("max"))>0
+        page.locator("#yaw").fill("60")
+        page.locator("#pitch").fill("50")
+    assert not errors,errors
+    page.screenshot(path=str(path.with_suffix(".png")),full_page=True)
+    browser.close()
