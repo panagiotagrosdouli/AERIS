@@ -1,0 +1,22 @@
+name: Official RDD2022 file inventory
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/dataset-inventory.yml'
+      - 'aeris/figshare_inventory.py'
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p runs/inventory
+          python3 -m aeris.figshare_inventory | tee runs/inventory/figshare.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rdd2022-official-inventory
+          path: runs/inventory/

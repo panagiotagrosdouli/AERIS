@@ -100,3 +100,5 @@ The [PX4 workflow](.github/workflows/px4.yml) attempts the official documented P
 The original country download returned HTTP 403 in the first vision run. The downloader now also attempts the authors' official Figshare v1 repository, with a bounded full-archive fallback, country filtering and provenance checks. If neither source is accessible, provide original local country ZIPs with --czech-archive and --china-drone-archive. A failed download is not a training result.
 
 The initial SITL run failed because the v1.17.0 Docker tag was unavailable. The workflow now resolves the official documented latest tag, records the digest and executes that exact local image ID. Successful telemetry still needs verification.
+
+PX4 retry: the documented image could be pulled but the telemetry probe could not write its bind-mounted output. The probe now runs as the runner's UID/GID, retaining the isolated network and receive-only restrictions. A separate official Figshare inventory workflow records the versioned file names and IDs to diagnose the RDD2022 download issue without guessing filenames.

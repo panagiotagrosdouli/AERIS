@@ -26,7 +26,7 @@ jobs:
       - name: Run isolated simulator and probe
         run: |
           docker run -di --name aeris-px4 --network none -e HEADLESS=1 -e PX4_SIM_MODEL=gz_x500 "$(cat runs/px4/image-id.txt)"
-          docker run --rm --network container:aeris-px4 --cap-drop ALL --security-opt no-new-privileges -v "$PWD/aeris:/app/aeris:ro" -v "$PWD/runs/px4:/out" -w /app aeris-sitl-probe python -m aeris.px4_probe --out /out/probe --seconds 120
+          docker run --rm --user "$(id -u):$(id -g)" --network container:aeris-px4 --cap-drop ALL --security-opt no-new-privileges -v "$PWD/aeris:/app/aeris:ro" -v "$PWD/runs/px4:/out" -w /app aeris-sitl-probe python -m aeris.px4_probe --out /out/probe --seconds 120
       - name: Archive simulator logs and stop
         if: always()
         run: |
