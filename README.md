@@ -48,3 +48,7 @@ See [architecture and validation roadmap](docs/architecture.md).
 - Docker: docker compose up --build; the API binds to localhost only, stores SQLite on a named volume. Import OSM inside the running container with docker compose exec aeris python -m aeris.osm SOUTH WEST NORTH EAST. Not production-hardened.
 
 These integrations require external inputs and have not yet been field-tested. No live V2X transmission, autonomous drone control, or 3D reconstruction is implemented.
+
+## Reproducible simulations and real dataset training
+
+See [experiment instructions](docs/experiments.md). The multi-UAV benchmark uses real imported geometry plus externally supplied verified road labels; only the sensor observations are simulated. It compares three policies under matching per-UAV budgets. The SUMO wrapper executes actual traffic simulation with explicit demand and saves trajectories and provenance. The RDD2022 pipeline converts genuine VOC annotations and trains an actual detector with user-provided weights. Nothing is presented as field evidence. No external dataset, simulator execution, or training run is claimed until it has actually completed.
