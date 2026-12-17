@@ -93,3 +93,10 @@ app.include_router(operations_router)
 @app.get("/roads.geojson")
 def geojson():
     return {"type":"FeatureCollection","features":[{"type":"Feature","id":r["id"],"geometry":{"type":"LineString","coordinates":[[r["lon1"],r["lat1"]],[r["lon2"],r["lat2"]]]},"properties":{k:v for k,v in r.items() if k not in ("lat1","lon1","lat2","lon2")}} for r in road_states()]}
+
+@app.get("/research",include_in_schema=False)
+def research_dashboard():
+    import os
+    report=Path(os.environ.get("AERIS_REPORT","runs/dashboard.html"))
+    if not report.is_file(): raise HTTPException(404,"No archived dashboard installed. Download or build an experiment report first.")
+    return FileResponse(report,media_type="text/html")

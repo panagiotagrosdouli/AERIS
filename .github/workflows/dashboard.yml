@@ -1,0 +1,61 @@
+name: Archived research dashboard
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/dashboard.yml'
+      - 'aeris/replay.py'
+      - 'aeris/replay.html'
+  workflow_run:
+    workflows: ["OSM UAV physics experiment"]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: thessaloniki-sumo-scenario
+          path: inputs/traffic
+          run-id: 50012052843
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: uci-traffic-evaluation
+          path: inputs/forecast
+          run-id: 50012052843
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - id: flight
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: osm-uav-physics
+          path: inputs/flight
+          run-id: 50012568594
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build offline HTML
+        shell: bash
+        run: |
+          args=()
+          if [ "${{ steps.flight.outcome }}" = "success" ]; then
+            if python -c 'from aeris.replay import flight; flight("inputs/flight")'; then args+=(--flight inputs/flight); fi
+          fi
+          python -m aeris.replay --traffic inputs/traffic --forecast inputs/forecast "${args[@]}" --out runs/dashboard.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aeris-research-dashboard
+          path: runs/dashboard.html
+          if-no-files-found: error
