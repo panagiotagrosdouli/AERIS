@@ -1,5 +1,5 @@
 """Download official RDD2022 country archives and run a bounded cross-domain detector experiment."""
-import argparse,hashlib,json,random,shutil,urllib.request,zipfile,xml.etree.ElementTree as ET
+import argparse,hashlib,json,random,shutil,urllib.request,urllib.error,zipfile,xml.etree.ElementTree as ET
 from pathlib import Path,PurePosixPath
 from .rdd import voc,prepare,CLASSES
 from .benchmark import sha
@@ -19,14 +19,55 @@ def fetch(url,path,limit=900_000_000):
             f.write(chunk)
     return sha(path)
 
-def select(archive,root,n,seed):
+FIGSHARE_API="https://api.figshare.com/v2/articles/21431547/versions/1"
+
+def figshare_files():
+    req=urllib.request.Request(FIGSHARE_API,headers={"User-Agent":"AERIS research/0.5","Accept":"application/json"})
+    with urllib.request.urlopen(req,timeout=90) as r:
+        raw=json.load(r)
+    if not raw.get("files"): raise ValueError("No files listed by Figshare")
+    return raw["files"]
+
+def archive_for(country,root,local,cache):
+    if local is not None:
+        return Path(local),None,{"origin":"user-provided original archive","sha256":sha(local)}
+    dest=root/SOURCES[country];url=BASE+SOURCES[country]
+    try:
+        return dest,None,{"url":url,"sha256":fetch(url,dest)}
+    except (urllib.error.URLError,TimeoutError) as e:
+        dest.unlink(missing_ok=True)
+        error=str(e)
+        print(f"Primary source unavailable for {country}: {error}; trying authors' Figshare",flush=True)
+    if "files" not in cache:cache["files"]=figshare_files()
+    files=cache["files"]
+    exact=[f for f in files if f["name"].lower() in (SOURCES[country].lower(),country.lower()+".zip")]
+    if len(exact)==1:
+        f=exact[0]
+        return dest,None,{"url":f["downloadUrl"],"sha256":fetch(f["downloadUrl"],dest),"primary_error":error,"figshare_id":f["id"]}
+    whole=[f for f in files if f["name"].lower()=="rdd2022.zip"]
+    if len(whole)!=1:raise RuntimeError("Figshare has no uniquely identifiable official RDD2022 ZIP; provide original country archives explicitly")
+    f=whole[0];all_zip=root/"RDD2022.zip"
+    if "full_hash" not in cache:
+        if int(f.get("size",0))>8_000_000_000:raise ValueError("Full archive exceeds 8 GB safety bound; provide country archives")
+        cache["full_hash"]=fetch(f["downloadUrl"],all_zip,8_000_000_000)
+    info={"url":f["downloadUrl"],"sha256":cache["full_hash"],"primary_error":error,"figshare_id":f["id"],"archive_scope":"full"}
+    with zipfile.ZipFile(all_zip) as z:
+        nested=[name for name in z.namelist() if PurePosixPath(name).name.lower() in (SOURCES[country].lower(),country.lower()+".zip")]
+        if len(nested)>1:raise ValueError("Multiple matching nested archives")
+        if nested:
+            if z.getinfo(nested[0]).file_size>900_000_000:raise ValueError("Nested archive too large")
+            with z.open(nested[0]) as member,dest.open("xb") as target:shutil.copyfileobj(member,target)
+            return dest,None,{**info,"nested_path":nested[0],"nested_sha256":sha(dest)}
+    return all_zip,country,info
+
+def select(archive,root,n,seed,country=None):
     root.mkdir(parents=True,exist_ok=False)
     images=root/"images";xmls=root/"annotations"/"xmls"
     images.mkdir();xmls.mkdir(parents=True)
     stats={"unsupported_class":0,"missing_image":0,"invalid_annotation":0,"eligible":0}
     chosen=[]
     with zipfile.ZipFile(archive) as z:
-        names=sorted(z.namelist())
+        names=sorted(name for name in z.namelist() if country is None or any(part.lower() in (country.lower(),('rdd2022_'+country).lower()) for part in PurePosixPath(name).parts))
         bystem={}
         for name in names:
             p=PurePosixPath(name)
@@ -71,6 +112,8 @@ def main():
     p.add_argument("--val-n",type=int,default=96)
     p.add_argument("--epochs",type=int,default=3)
     p.add_argument("--device",default="cpu")
+    p.add_argument("--czech-archive",type=Path)
+    p.add_argument("--china-drone-archive",type=Path)
     a=p.parse_args()
     if min(a.train_n,a.val_n,a.epochs)<1: p.error("Positive experiment sizes required")
     root=a.out.resolve();root.mkdir(parents=True,exist_ok=False)
@@ -78,10 +121,10 @@ def main():
     def save(): (root/"manifest.json").write_text(json.dumps(manifest,indent=2))
     save()
     try:
-        for country,split,n in (("Czech","train",a.train_n),("China_Drone","val",a.val_n)):
-            archive=root/SOURCES[country];url=BASE+SOURCES[country]
-            digest=fetch(url,archive)
-            manifest[split]={"url":url,"archive_sha256":digest,**select(archive,root/split,n,42)}
+        cache={}
+        for country,split,n,local in (("Czech","train",a.train_n,a.czech_archive),("China_Drone","val",a.val_n,a.china_drone_archive)):
+            archive,scope,source=archive_for(country,root,local,cache)
+            manifest[split]={"archive":source,**select(archive,root/split,n,42,scope)}
             save()
         data=prepare(root/"train",root/"val",root/"yolo")
         weights=root/"yolov8n.pt";manifest["weights"]={"url":WEIGHTS,"sha256":fetch(WEIGHTS,weights,50_000_000)};save()
